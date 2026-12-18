@@ -30,7 +30,7 @@ if os.name=="nt" and __name__=="__main__" and not CHECK:
 
 
 root=tk.Tk()
-root.title(("DEMO • " if DEMO else "")+"NagaDesk   /   0.13   /   Hardware preview")
+root.title(("DEMO • " if DEMO else "")+"NagaDesk   /   0.14   /   Hardware preview")
 bg,ink,accent=theme.BG,theme.TEXT,theme.LILAC
 style=theme.setup(root)
 pool=ThreadPoolExecutor(1)
@@ -319,7 +319,7 @@ def capture():
     busy=True
     report("Reading button assignments…")
     def job():
-        with p.connect() as d: return p.read_plate(d,size)
+        with p.connect() as d: return p.scan_plate(d,size)[0]
     def done(values):
         if int(plate.get())!=size or original!=[(a.get(),b.get()) for a,b in rows]:
             return finish("Editor changed during read. Try again.")

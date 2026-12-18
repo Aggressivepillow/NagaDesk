@@ -38,6 +38,10 @@ class ReportError(IOError):
     """Only fixed descriptions and numeric protocol metadata may enter the report."""
 
 
+class ReplyIDError(ReportError):
+    """The response belongs to a different transaction or command."""
+
+
 def command(d,c,op,args,tx=31):
     request=packet(tx,c,op,args)
     tag=f"{c:02X}/{op:02X}"
@@ -57,7 +61,7 @@ def command(d,c,op,args,tx=31):
     if b[0]!=0 or b[6]>80:
         raise ReportError(f"{tag} invalid report header")
     if b[2]!=tx or b[7:9]!=request[7:9]:
-        raise ReportError(f"{tag} reply ID mismatch (tx {b[2]:02X}, command {b[7]:02X}/{b[8]:02X})")
+        raise ReplyIDError(f"{tag} reply ID mismatch (tx {b[2]:02X}, command {b[7]:02X}/{b[8]:02X})")
     if b[89]!=reduce(xor,b[3:89]):
         raise ReportError(f"{tag} checksum mismatch")
     if b[1]!=2:
@@ -209,13 +213,48 @@ def read_plate(d,size,slot=0,*,reader=None):
             result.append(("None","Keep"))
     return result
 
+def scan_plate(d,size):
+    """Read-only UI scan. A partial result must never populate the editor."""
+    recovered=[]
+    failures=[]
+    base={6:80,12:64}[size]
+
+    def read_button(device,button,slot):
+        index=button-base+1
+        for attempt,delay in enumerate((0,.12,.27)):
+            if delay and demo is None:
+                sleep(delay)
+            try:
+                data=read_key(device,button,slot)
+            except (ReplyIDError,KeyEchoError) as error:
+                if attempt<2:
+                    continue
+                failures.append((index,str(error)))
+            except ReportError as error:
+                failures.append((index,str(error)))
+            else:
+                if attempt:
+                    recovered.append(str(index))
+                return data
+            # Placeholder for this scan only. Any failure blocks return below.
+            return bytes(10)
+
+    keys=read_plate(d,size,reader=read_button)
+    note=" • retry matched on "+", ".join(recovered) if recovered else ""
+    if failures:
+        failed=", ".join(str(i) for i,_ in failures)
+        first,reason=failures[0]
+        raise ReportError(f"{size-len(failures)}/{size} read • failed {failed} • Button {first} • {reason}"+note)
+    return keys,note
+
+
 def diagnostics(size):
     """Independent read probes. Never include raw USB errors, paths or key values."""
     import performance, mouse_options, restore
     from datetime import datetime
     if size not in (6,12):
         raise ValueError("Select the 6 or 12 button plate.")
-    lines=[("SIMULATION • " if demo else "")+"NagaDesk 0.13   •   Read-only check",
+    lines=[("SIMULATION • " if demo else "")+"NagaDesk 0.14   •   Read-only check",
            datetime.now().astimezone().isoformat(timespec="seconds")]
     issues=[]
 
@@ -249,32 +288,8 @@ def diagnostics(size):
         return ("On battery","Charging")[flag]
 
     def buttons():
-        recovered=[]
-        mismatches=[]
-        def read_button(device,button,slot):
-            index=button-{6:80,12:64}[size]+1
-            try:
-                return read_key(device,button,slot)
-            except KeyEchoError:
-                # Only retry the same read, never reinterpret the returned button.
-                if demo is None: sleep(.12)
-                try:
-                    result=read_key(device,button,slot)
-                except KeyEchoError as second:
-                    mismatches.append((index,str(second)))
-                    return bytes(10)  # diagnostic-only unknown, never imported
-                except ReportError as error:
-                    raise ReportError(f"Button {index} • retry • {error}") from error
-                recovered.append(str(index))
-                return result
-            except ReportError as error:
-                raise ReportError(f"Button {index} • {error}") from error
-        keys=read_plate(d,size,reader=read_button)
-        if mismatches:
-            failed=", ".join(str(i) for i,_ in mismatches)
-            raise ReportError(f"Mismatch after retry on {failed} • first {mismatches[0][1]}")
+        keys,note=scan_plate(d,size)
         n=sum(k!="Keep" for _,k in keys)
-        note=" • retry matched on "+", ".join(recovered) if recovered else ""
         return f"{n} recognized keyboard bindings, {size-n} other or unknown"+note
 
     def dock():

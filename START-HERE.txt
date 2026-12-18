@@ -1,4 +1,4 @@
-NagaDesk 0.13  |  Windows 11  |  Naga V2 Pro with Mouse Dock Pro
+NagaDesk 0.14  |  Windows 11  |  Naga V2 Pro with Mouse Dock Pro
 
 You can leave the physical mouse alone during the first two checks.
 Extract the entire archive into a new folder. The source launchers use

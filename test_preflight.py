@@ -236,7 +236,7 @@ class CompactDockReplies(unittest.TestCase):
         self.assertEqual(self.reads.count(68),2)
 
     def test_wrong_echo_never_accepted(self):
-        self.stale={68:4,70:2}
+        self.stale={68:5,70:3}
         result=p.diagnostics(12)
         self.assertIn("CHECK   12-button bank",result)
         self.assertIn("5, 7",result)
@@ -246,3 +246,50 @@ class CompactDockReplies(unittest.TestCase):
             p.read_plate(d,12)
         with p.connect() as d, self.assertRaises(p.KeyEchoError):
             p.apply_keys(d,[("None","A")]*12)
+
+    def inject_unrelated_replies(self,remaining):
+        original=simulator.Endpoint.get_feature_report
+        def reply(endpoint,*args):
+            frame=bytearray(original(endpoint,*args))
+            button=frame[10]
+            if frame[7:9]==bytes([2,140]) and remaining.get(button,0):
+                remaining[button]-=1
+                frame[2]=0xEB
+                frame[7:9]=bytes([15,3])
+                frame[89]=p.reduce(p.xor,frame[3:89])
+            return frame
+        self.enterContext(patch.object(simulator.Endpoint,"get_feature_report",reply))
+
+    def test_button_four_unrelated_frame(self):
+        self.inject_unrelated_replies({67:2})
+        result=p.diagnostics(12)
+        self.assertIn("PASS   12-button bank",result)
+        self.assertIn("retry matched on 4",result)
+        self.assertEqual(self.reads.count(67),3)
+        self.assertEqual(self.reads[-1],75)
+
+    def test_persistent_collision_blocks_editor(self):
+        self.inject_unrelated_replies({67:6,69:1})
+        result=p.diagnostics(12)
+        self.assertIn("11/12 read",result)
+        self.assertIn("Button 4 • 02/8C reply ID mismatch (tx EB, command 0F/03)",result)
+        self.assertIn("retry matched on 6",result)
+        self.assertEqual(self.reads[-1],75)
+        with p.connect() as d,self.assertRaises(p.ReportError):
+            p.scan_plate(d,12)
+        self.assertEqual(self.reads.count(67),6)
+
+    def test_write_preflight_does_not_retry(self):
+        self.inject_unrelated_replies({67:1})
+        with p.connect() as d,self.assertRaises(p.ReplyIDError):
+            p.apply_keys(d,[("None","A")]*12)
+        self.assertEqual(self.reads.count(67),1)
+
+    def test_mixed_replies_six_button_plate(self):
+        self.inject_unrelated_replies({83:1})
+        self.stale={83:1}
+        with p.connect() as d:
+            keys,note=p.scan_plate(d,6)
+        self.assertEqual(keys,[("None",k) for k in "123456"])
+        self.assertIn("retry matched on 4",note)
+        self.assertEqual(self.reads.count(83),3)
