@@ -1,7 +1,7 @@
 NagaDesk 0.10 | Unofficial Windows hardware preview
 Target: one Mouse Dock Pro (1532:00A4) paired to one Naga V2 Pro.
 No Synapse dependency. No cloud account. No pairing or firmware changes.
-Experimental USB commands. Physical hardware and Windows GUI are unverified.
+Windows interface checked with simulated data. Physical hardware is unverified.
 
 BEFORE CONNECTING HARDWARE
 See START-HERE.txt for the no-device test launcher and isolated demo.

@@ -55,4 +55,21 @@ jobs:
             NagaDesk-Windows-x64.zip
             installer/*.exe
             SHA256SUMS.txt
-            NagaDesk-preview.png
+  layout:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Verify the interface on an isolated virtual display
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb xauth python3-tk python3-pil
+          NAGADESK_XVFB=1 xvfb-run -a -s "-screen 0 1600x1000x24" /usr/bin/python3 smoke_windows.py
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: NagaDesk-layout
+          path: NagaDesk-preview.png
+          if-no-files-found: error
+          retention-days: 7
