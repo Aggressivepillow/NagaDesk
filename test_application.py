@@ -95,3 +95,52 @@ class Application(unittest.TestCase):
         self.click("Import thumb keys")
         self.assertEqual(self.ui["rows"][0][1].get(),"1")
         self.assertEqual(protocol.demo.writes,0)
+
+    def test_dock_alert_threshold_and_restore(self):
+        self.click("Apply dock lighting")
+        self.ui["paint"](self.ui["lights"]["Dock"],"#112233")
+        self.ui["simulate"](21,False)
+        base=protocol.demo.writes
+        self.ui["simulate"](20,False)
+        self.assertEqual(protocol.demo.lights[255,0],bytes([1,0,2,1,0,1,255,0,0]))
+        self.assertEqual(protocol.demo.writes,base+2)
+        self.ui["simulate"](15,False)
+        self.assertEqual(protocol.demo.writes,base+2)
+        self.ui["simulate"](15,True)
+        self.assertEqual(protocol.demo.lights[255,0][-3:],bytes.fromhex("bea0ff"))
+        self.assertEqual(set(protocol.demo.lights),{(255,0)})
+        self.assertFalse(protocol.demo.keys)
+
+    def test_dock_alert_off_and_persistence(self):
+        import dock_alert
+        self.ui["paint"](self.ui["lights"]["Dock"],"#000000")
+        self.click("Apply dock lighting")
+        self.click("Low")
+        saved=dock_alert.Alert(self.ui["folder"])
+        self.assertTrue(saved.active)
+        self.assertIsNone(saved.target((15,"Charging state unknown")))
+        self.assertFalse(saved.target((21,"On battery")))
+        self.click("Toggle alert")
+        self.assertEqual(protocol.demo.lights[255,0],bytes([1,0,0,0,0,0]))
+        self.assertFalse(dock_alert.Alert(self.ui["folder"]).enabled)
+        self.click("Toggle alert")
+        self.assertTrue(self.ui["pulse"].active)
+        self.click("Normal")
+        self.assertFalse(self.ui["pulse"].active)
+
+    def test_dock_alert_preview(self):
+        self.click("Apply dock lighting")
+        with patch.object(self.ui["root"],"after") as timer:
+            self.click("Test red pulse")
+            self.assertTrue(self.ui["pulse"].active)
+            delay,complete=timer.call_args.args
+            self.assertEqual(delay,10000)
+            complete()
+            self.assertFalse(self.ui["pulse"].active)
+            self.assertEqual(protocol.demo.lights[255,0][-3:],bytes.fromhex("bea0ff"))
+
+    def test_dock_restore_on_exit(self):
+        self.click("Apply dock lighting")
+        self.click("Low")
+        self.click("Exit")
+        self.assertEqual(protocol.demo.lights[255,0][-3:],bytes.fromhex("bea0ff"))

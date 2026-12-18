@@ -4,7 +4,7 @@ import json, os
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 import protocol as p
-import theme
+import theme, dock_alert
 import profiles,simulator,apply_profile
 import calibration
 import automatic, plate_editor, mouse_options
@@ -30,7 +30,7 @@ if os.name=="nt" and __name__=="__main__" and not CHECK:
 
 
 root=tk.Tk()
-root.title(("DEMO • " if DEMO else "")+"NagaDesk   /   0.17   /   Hardware preview")
+root.title(("DEMO • " if DEMO else "")+"NagaDesk   /   0.18   /   Hardware preview")
 bg,ink,accent=theme.BG,theme.TEXT,theme.LILAC
 style=theme.setup(root)
 pool=ThreadPoolExecutor(1)
@@ -161,6 +161,15 @@ for target in ["Mouse","Dock"]:
     button(f,"Off",lambda w=sw:paint(w,"#000000"))
     button(f,"Apply "+target.lower()+" lighting",lambda t=target:apply(t))
 button(f,"Match mouse",lambda:paint(lights["Dock"],lights["Mouse"]["text"]))
+pulse=dock_alert.Alert(folder)
+pulse_bar=line()
+pulse_label=ttk.Label(pulse_bar,foreground=accent)
+pulse_label.pack(side="left",padx=5)
+button(pulse_bar,"Test red pulse",lambda:preview_pulse())
+button(pulse_bar,"Toggle alert",lambda:toggle_pulse())
+def pulse_status():
+    pulse_label.configure(text="Dock pulse at 20% • "+pulse.status())
+pulse_status()
 recovery=restore.Restore()
 allow_restore=False
 settings=([],1,None)
@@ -222,6 +231,7 @@ def apply(target):
     else:
         fx,color=p.solid(lights[target]["text"])
         action=f"Set {target} lighting to {color}"
+    if target=="Dock": action+=" and remember this color for the 20% dock alert"
     if target=="keys" and allow_restore: action+=" and restore after reconnect this session"
     if not DEMO and not messagebox.askyesno("Verify hardware",action+"? Continue only with one Mouse Dock Pro paired to your Naga V2 Pro and Synapse closed."): return
     busy=True
@@ -236,12 +246,80 @@ def apply(target):
             p.lighting(d,target=="Dock",fx,color)
             return target+" acknowledged the effect. Check the LEDs."
     def done(result):
+        if target=="Dock": return dock_applied(color,result)
         if target!="keys": return finish(result)
         n,identity=result
         recovery.arm(identity,bindings)
         state=" • reconnect armed" if recovery.target else (" • identity unavailable, restore skipped" if allow_restore else "")
         finish(f"{n} changes verified"+state)
     submit(job,done,lambda err:finish("Apply stopped. Check hardware. "+err))
+def remember_pulse():
+    pulse_status()
+    try: pulse.save()
+    except OSError: report("Dock settings could not be saved. Check the profile folder.")
+
+def dock_applied(color,text):
+    pulse.applied(color)
+    finish(text)
+    remember_pulse()
+    sync_pulse()
+
+def sync_pulse():
+    global busy
+    if busy or calibrating: return
+    target=pulse.target(reading)
+    if target is None: return
+    busy=True
+    def done(_):
+        pulse.active=target
+        pulse.recheck=False
+        finish("Dock • red battery pulse" if target else "Dock • normal lighting restored")
+        remember_pulse()
+    submit(lambda:pulse.send(target),done,lambda err:finish("Dock alert failed • "+err))
+
+def toggle_pulse():
+    if busy or calibrating: return
+    pulse.enabled=not pulse.enabled
+    remember_pulse()
+    sync_pulse()
+
+def preview_pulse():
+    global busy
+    if busy or calibrating: return
+    if pulse.color is None: return report("Apply dock lighting first to set the return color.")
+    if pulse.active: return report("The dock alert is already active.")
+    if not DEMO and not messagebox.askyesno("Test dock","Pulse the dock red for 10 seconds, then restore the last applied dock color?"): return
+    busy=True
+    def started(_):
+        pulse.active=True
+        remember_pulse()
+        report("Testing red pulse for 10 seconds…")
+        root.after(10000,complete)
+    def complete():
+        global busy
+        busy=False
+        if pulse.target(reading) is False:
+            sync_pulse()
+        elif reading is None or reading[1] not in ("Charging","On battery"):
+            submit_restore()
+        else:
+            report("Battery at or below 20% • red pulse remains active.")
+    submit(lambda:pulse.send(True),started,lambda err:finish("Pulse test failed • "+err))
+
+def submit_restore(exiting=False):
+    global busy
+    busy=True
+    def done(_):
+        pulse.active=False
+        pulse.recheck=False
+        remember_pulse()
+        finish("Dock lighting restored.")
+        if exiting: close_window()
+    def failed(err):
+        finish("Dock restore failed • "+err)
+        if exiting: close_window()
+    submit(lambda:pulse.send(False),done,failed)
+
 from time import monotonic
 watch=p.DrainWatch()
 log=history.History(folder)
@@ -270,11 +348,13 @@ def show_power(result):
     try: log.record(pct,state,watch.completed)
     except (sqlite3.Error,OSError) as err: report("History unavailable • "+str(err))
     if not busy and not games: resume_bindings()
+    sync_pulse()
 def offline(err):
     global pending
     pending=False
     global reading
     reading=None
+    if pulse.active: pulse.recheck=True
     if games: games.reset()
     recovery.gap=True
     watch.start=None
@@ -352,7 +432,7 @@ def apply_all():
         n,identity=result
         recovery.arm(identity,keys)
         note=" • restore armed" if recovery.target else (" • restore unavailable" if allow_restore else "")
-        finish(f"{n} binding changes verified • check both lights"+note)
+        dock_applied(effects["Dock"][1],f"{n} binding changes verified • check both lights"+note)
     recovery.disarm()
     busy=True
     report("Applying editor settings…")
@@ -377,9 +457,15 @@ def quit_app():
     if games:
         stop_games(True)
         return False
+    if pulse.active:
+        submit_restore(exiting=True)
+        return False
+    close_window()
+    return True
+
+def close_window():
     tray.stop()
     root.destroy()
-    return True
 def toggle_start():
     if DEMO: return report("Sign-in changes are disabled in demo mode.")
     try:

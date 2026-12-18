@@ -171,10 +171,24 @@ def lighting(d,ring,mode,color):
     solid(color)
     rgb=list(bytes.fromhex(color[1:])) if fx else []
     if ring:
-        command(d,0,4,[0,0],63)
-    for zone in ([0] if ring else [4,5]):
-        args=[1,zone,fx,0,0,fx]+rgb
-        command(d,15,2,args,255 if ring else 31)
+        # Mouse Dock Pro 1532:00A4. See openrazer-win issue 22 and
+        # OpenRazer razeraccessory_driver.c (static effect, original Dock Pro).
+        command(d,0,4,[0,0],255)
+        args=[1,0,fx,0,0,fx]+rgb
+        command(d,15,2,args,255)
+        if fx:
+            command(d,15,2,[0,0,8,0,0,0],255)
+            command(d,15,2,args,255)
+        return
+    for zone in (4,5):
+        command(d,15,2,[1,zone,fx,0,0,fx]+rgb,31)
+
+
+def dock_pulse(d):
+    # Firmware single-color breathing. No streaming or repeated brightness writes.
+    command(d,0,4,[0,0],255)
+    command(d,15,2,[1,0,2,1,0,1,255,0,0],255)
+
 
 class DrainWatch:
     """Compare non-overlapping, uninterrupted hour windows within this run."""
@@ -287,7 +301,7 @@ def diagnostics(size):
     from datetime import datetime
     if size not in (6,12):
         raise ValueError("Select the 6 or 12 button plate.")
-    lines=[("SIMULATION • " if demo else "")+"NagaDesk 0.17   •   Read-only check",
+    lines=[("SIMULATION • " if demo else "")+"NagaDesk 0.18   •   Read-only check",
            datetime.now().astimezone().isoformat(timespec="seconds")]
     issues=[]
 

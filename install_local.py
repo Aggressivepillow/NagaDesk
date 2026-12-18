@@ -2,7 +2,7 @@
 import os,sys,subprocess,shutil,uuid
 from pathlib import Path
 
-FILES="theme.py apply_profile.py profiles.py simulator.py calibration.py app.py automatic.py desktop.py history.py mouse_options.py performance.py plate_editor.py protocol.py restore.py requirements.txt README.txt".split()
+FILES="dock_alert.py theme.py apply_profile.py profiles.py simulator.py calibration.py app.py automatic.py desktop.py history.py mouse_options.py performance.py plate_editor.py protocol.py restore.py requirements.txt README.txt".split()
 SHORTCUT=r"""
 $ErrorActionPreference = 'Stop'
 $menu = [Environment]::GetFolderPath('Programs')
@@ -23,7 +23,7 @@ def install():
     src=Path(__file__).resolve().parent
     base=Path(os.environ["LOCALAPPDATA"])/"Programs"/"NagaDesk-Source"
     base.mkdir(parents=True,exist_ok=True)
-    dest=base/("0.17-"+uuid.uuid4().hex[:8])
+    dest=base/("0.18-"+uuid.uuid4().hex[:8])
     dest.mkdir()
     for filename in FILES:
         shutil.copyfile(src/filename,dest/filename)

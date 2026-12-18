@@ -34,7 +34,7 @@ class Demo:
             return self.keys.get(args[:3],args[:3]+bytes([2,2,0,usage,0,0,0]))
         if (c,op)==(2,12) and args[0]==0: self.keys[args[:3]]=args
         elif (c,op)==(15,2): self.lights[tx,args[1]]=args
-        elif (c,op)==(0,4) and tx==63: pass
+        elif (c,op)==(0,4) and tx==255: pass
         elif (c,op)==(4,6): self.dpi=args
         elif (c,op)==(0,5): self.rate=args[0]
         elif (c,op)==(21,0) and args[0]==0 and 1<=args[1]<=6: self.stage=args[1]

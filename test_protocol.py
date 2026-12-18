@@ -48,8 +48,8 @@ class Tests(unittest.TestCase):
             d=Device()
             p.lighting(d,True,fx,"#abcdef")
             p.lighting(d,False,fx,"#abcdef")
-            self.assertEqual([b[2] for b in d.calls],[63,255,31,31])
-            self.assertEqual([b[10] for b in d.calls],[0,0,4,5])
+            self.assertEqual([b[2] for b in d.calls],[255]*(2 if fx=="Off" else 4)+[31,31])
+            self.assertEqual([b[10] for b in d.calls],[0]*(2 if fx=="Off" else 4)+[4,5])
     def test_alerts(self):
         self.assertIsNone(p.alert(12,"Charging",20,None))
         self.assertEqual(p.alert(20,"On battery",20,None),"Low battery")
@@ -76,3 +76,15 @@ class FixedColors(unittest.TestCase):
         d=Device()
         p.lighting(d,True,*p.solid("#2244FF"))
         self.assertEqual(d.calls[-1][9:18],bytes([1,0,1,0,0,1,34,68,255]))
+
+class DockColor(unittest.TestCase):
+    def test_full_static_sequence(self):
+        with patch("protocol.command") as send:
+            p.lighting(None,True,"Static","#112233")
+            rgb=[1,0,1,0,0,1,17,34,51]
+            self.assertEqual([call.args[1:] for call in send.call_args_list],[
+                (0,4,[0,0],255),(15,2,rgb,255),(15,2,[0,0,8,0,0,0],255),(15,2,rgb,255)])
+    def test_stop_on_failure(self):
+        with patch("protocol.command",side_effect=[None,None,IOError("failed")]) as send:
+            with self.assertRaises(IOError): p.lighting(None,True,"Static","#112233")
+            self.assertEqual(send.call_count,3)
