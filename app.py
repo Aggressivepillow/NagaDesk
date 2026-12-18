@@ -30,7 +30,7 @@ if os.name=="nt" and __name__=="__main__" and not CHECK:
 
 
 root=tk.Tk()
-root.title(("DEMO • " if DEMO else "")+"NagaDesk   /   0.15   /   Hardware preview")
+root.title(("DEMO • " if DEMO else "")+"NagaDesk   /   0.16   /   Hardware preview")
 bg,ink,accent=theme.BG,theme.TEXT,theme.LILAC
 style=theme.setup(root)
 pool=ThreadPoolExecutor(1)

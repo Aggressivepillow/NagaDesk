@@ -68,5 +68,23 @@ class OutputTest(unittest.TestCase):
         for key,state in [("KP_1",0),("Control_L",0),("2",4),("x",0)]:
             model.press(key,state)
             model.release()
-        self.assertEqual(model.values,["Keypad","Modified","Other"])
+        self.assertEqual(model.values,["Keypad","Ctrl+2","Other"])
         self.assertEqual(model.verdict(1),"Check")
+
+    def test_windows_lock_keys_do_not_modify_stock_keys(self):
+        from plate_editor import ButtonTest
+        for state in (8,10,0x18,0x1a):
+            model=ButtonTest(12)
+            for key in ["Num_Lock","Caps_Lock","Scroll_Lock",*"1234567890","minus","equal"]:
+                model.press(key,state)
+                model.release()
+            self.assertEqual(model.values,list("1234567890-="))
+            self.assertEqual(model.verdict(12),"Match")
+
+    def test_actual_modifiers_still_detected(self):
+        from plate_editor import output_label
+        self.assertEqual(output_label("1",8|4),"Ctrl+1")
+        self.assertEqual(output_label("equal",8|0x20000),"Alt+=")
+        self.assertEqual(output_label("2",8|1),"Shift+2")
+        self.assertEqual(output_label("2",8,windows=False),"Alt+2")
+        self.assertEqual(output_label("KP_5",8),"Keypad")

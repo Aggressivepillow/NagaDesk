@@ -299,3 +299,18 @@ class CompactDockReplies(unittest.TestCase):
         self.inject_unrelated_replies({73:3})
         status=p.plate_status(12)
         self.assertEqual(status,{i:{5:"Echo mismatch",6:"Retry OK",10:"ID mismatch"}.get(i,"OK") for i in range(1,13)})
+
+    def test_layer_mismatch_shown_and_rejected(self):
+        original=self.device.process
+        def reply(c,op,args,tx):
+            data=original(c,op,args,tx)
+            if (c,op)==(2,140) and args[1] in (68,69,70,71,73):
+                return data[:2]+bytes([1])+data[3:]
+            return data
+        with patch.object(self.device,"process",reply):
+            status=p.plate_status(12)
+            self.assertEqual([i for i,label in status.items() if label=="Layer 1 vs 0"],[5,6,7,8,10])
+            with p.connect() as d,self.assertRaises(p.ReportError):
+                p.scan_plate(d,12)
+            with p.connect() as d,self.assertRaises(p.KeyEchoError):
+                p.apply_keys(d,[("None","1")]*12)

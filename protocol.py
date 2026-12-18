@@ -119,13 +119,16 @@ def alert(level,state,threshold,last):
 
 class KeyEchoError(ReportError):
     """A valid packet echoed a different slot, button or layer."""
+    def __init__(self,head,echo):
+        self.label=(f"Layer {echo[2]} vs {head[2]}" if head[:2]==echo[:2] else "Echo mismatch")
+        super().__init__(f"02/8C expected {head.hex('-')}, got {echo.hex('-')} (slot-button-layer)")
 
 
 def read_key(d,button,slot=0):
     head=bytes([slot,button,0])
     r=command(d,2,140,head+bytes(7))
     if r[:3]!=head:
-        raise KeyEchoError(f"02/8C expected {head.hex('-')}, got {r[:3].hex('-')} (slot-button-layer)")
+        raise KeyEchoError(head,r[:3])
     if r[4]>5:
         raise ReportError(f"02/8C unsupported binding length {r[4]}")
     return r[:10]
@@ -230,7 +233,7 @@ def scan_plate(d,size,*,observations=None):
                 if attempt<2:
                     continue
                 if observations is not None:
-                    observations[index]=("ID mismatch" if isinstance(error,ReplyIDError) else "Echo mismatch")
+                    observations[index]=("ID mismatch" if isinstance(error,ReplyIDError) else error.label)
                 failures.append((index,str(error)))
             except ReportError as error:
                 if observations is not None: observations[index]="Read error"
@@ -269,7 +272,7 @@ def diagnostics(size):
     from datetime import datetime
     if size not in (6,12):
         raise ValueError("Select the 6 or 12 button plate.")
-    lines=[("SIMULATION • " if demo else "")+"NagaDesk 0.15   •   Read-only check",
+    lines=[("SIMULATION • " if demo else "")+"NagaDesk 0.16   •   Read-only check",
            datetime.now().astimezone().isoformat(timespec="seconds")]
     issues=[]
 

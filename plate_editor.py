@@ -99,14 +99,21 @@ def expected(index):
     return None
 
 
-def output_label(keysym,state):
+def output_label(keysym,state,*,windows=True):
     # Only classify the few keys relevant to this test. Never retain arbitrary text.
-    if keysym in ("Shift_L","Shift_R","Control_L","Control_R","Alt_L","Alt_R"):
+    if keysym in ("Shift_L","Shift_R","Control_L","Control_R","Alt_L","Alt_R",
+                  "Caps_Lock","Scroll_Lock","Num_Lock","ISO_Level3_Shift"):
         return None
-    if state & (1|4|8|0x20000): return "Modified"
-    if keysym.startswith("KP_"): return "Keypad"
-    if keysym in tuple("0123456789"): return keysym
-    return {"equal":"=","minus":"-"}.get(keysym,"Other")
+    # Tk on Windows assigns 0x08 to Num Lock. X11 commonly uses it for Alt.
+    modifiers=[name for mask,name in ((4,"Ctrl"),(1,"Shift"),(0x20000 if windows else 8,"Alt"))
+               if state & mask]
+    if keysym.startswith("KP_"):
+        key="Keypad"
+    elif keysym in tuple("0123456789"):
+        key=keysym
+    else:
+        key={"equal":"=","minus":"-"}.get(keysym,"Other")
+    return "+".join(modifiers+[key])
 
 
 class ButtonTest:
@@ -115,8 +122,8 @@ class ButtonTest:
         self.values=[]
         self.held=False
 
-    def press(self,keysym,state):
-        value=output_label(keysym,state)
+    def press(self,keysym,state,*,windows=True):
+        value=output_label(keysym,state,windows=windows)
         if self.held or value is None or len(self.values)>=self.count: return
         self.held=True
         self.values.append(value)
@@ -133,6 +140,7 @@ class ButtonTest:
 
 
 def tester(win,count,demo):
+    windows=win.tk.call("tk","windowingsystem")=="win32"
     model=ButtonTest(count)
     prompt=ttk.Label(win,font=("Segoe UI",14,"bold"),foreground=theme.LILAC)
     prompt.pack(anchor="w")
@@ -142,7 +150,7 @@ def tester(win,count,demo):
     grid=ttk.Frame(win)
     grid.pack(fill="x")
     rows=[]
-    for col,(title,width) in enumerate(zip(("Button","Expected","Windows","Result","Demo dock" if demo else "Dock read"),(9,14,13,12,16))):
+    for col,(title,width) in enumerate(zip(("Button","Expected","Windows","Result","Demo dock" if demo else "Dock read"),(8,11,23,10,19))):
         ttk.Label(grid,text=title,width=width,foreground=theme.LILAC).grid(row=0,column=col,sticky="ew")
     for i in range(1,count+1):
         cells=[]
@@ -172,7 +180,7 @@ def tester(win,count,demo):
         if event.keysym=="Escape":
             win.destroy()
         else:
-            model.press(event.keysym,event.state)
+            model.press(event.keysym,event.state,windows=windows)
             refresh()
         return "break"
 
