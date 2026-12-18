@@ -27,3 +27,7 @@ Exit Synapse and other mouse utilities, wake the mouse and open NagaDesk. Choose
 ### Comparing button output
 
 Select the attached plate and choose **Test buttons**. The dock column reports whether the configuration read succeeded, independently of the keyboard output. With the window focused, tap each button in order and release it before the next. Keyboard input from other devices also counts. Click Skip for a silent button or Undo to correct the sequence. The test expects top-row digits 1–9 and equals for button 12. Buttons 10 and 11 are observational. It stores no key history on disk and never applies changes. An echo mismatch alone does not establish that HyperShift is enabled.
+
+### Comparing live and stored keys
+
+Choose the plate, then **Compare bindings**. NagaDesk reads the live bank twice, with one pass through each listed onboard slot between them. It never switches slots or applies settings. The comparison uses the stock number row and reports categories only in binding-check.txt. Live A and B agreement means the categories agree. It cannot establish identical raw replies or actual Windows output. L1 indicates an unexpected layer byte and does not prove that HyperShift is enabled. Set unknown assignments to Keep before applying any other changes.

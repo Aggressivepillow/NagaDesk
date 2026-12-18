@@ -328,3 +328,35 @@ class CompactDockReplies(unittest.TestCase):
         for record,expected in [([2,2,1,31],"Diff • Ctrl+2"),([1,1,0,0],"Unknown binding")]:
             self.device.keys[bytes([0,65,0])]=bytes([0,65,0,*record,0,0,0])
             self.assertEqual(p.plate_status(12,{2:"2"})[2],expected)
+
+    def test_compare_realistic_mixed_plate(self):
+        original=self.device.process
+        def reply(c,op,args,tx):
+            self.assertGreaterEqual(op,128)
+            data=original(c,op,args,tx)
+            if (c,op)==(2,140) and args[0]==0:
+                if args[1]==65: return args[:3]+bytes([1,1,0,0,0,0,0])
+                if args[1] in (68,69,70,71,73): return data[:2]+bytes([1])+data[3:]
+            return data
+        with patch.object(self.device,"process",reply):
+            report=p.compare_bindings(12)
+        self.assertEqual(report.count("L1"),10)
+        self.assertEqual(report.count("U01/1"),2)
+        self.assertIn("Slot 5",report)
+        self.assertNotIn("DEMOMOUSE",report)
+        self.assertEqual(len(self.reads),60)
+
+    def test_unknown_button_two_blocks_batch_before_first_write(self):
+        self.device.keys[bytes([0,65,0])]=bytes([0,65,0,1,1,0,0,0,0,0])
+        with p.connect() as d:
+            with self.assertRaisesRegex(p.ReportError,"Button 2"):
+                p.apply_keys(d,[("None","A")]*12)
+            self.assertEqual(p.apply_keys(d,[("None","Keep")]*12),0)
+
+    def test_unavailable_inventory_still_compares_live(self):
+        self.listing=bytes(2)
+        self.stale={80:1}
+        result=p.compare_bindings(6)
+        self.assertIn("Only live",result)
+        self.assertIn("changed on 1",result)
+        self.assertEqual(len(self.reads),12)

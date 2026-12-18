@@ -84,6 +84,12 @@ def exercise(phase):
                     require("All requested reads passed." in report and not app.p.demo.writes,
                             "Read-only diagnostics failed")
                     print("PASS read-only dock report and on-screen results")
+                click("Compare bindings")
+                comparison=(app.folder/"binding-check.txt").read_text(encoding="utf8")
+                require("Live B" in comparison and "Slot 2" in comparison and not app.p.demo.writes,
+                        "Read-only comparison failed")
+                click("Close")
+                print("PASS read-only live and onboard comparison")
                 click("Test buttons")
                 tester=root.grab_current()
                 require(isinstance(tester,tk.Toplevel),"Missing button tester")

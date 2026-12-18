@@ -30,7 +30,7 @@ if os.name=="nt" and __name__=="__main__" and not CHECK:
 
 
 root=tk.Tk()
-root.title(("DEMO • " if DEMO else "")+"NagaDesk   /   0.18   /   Hardware preview")
+root.title(("DEMO • " if DEMO else "")+"NagaDesk   /   0.19   /   Hardware preview")
 bg,ink,accent=theme.BG,theme.TEXT,theme.LILAC
 style=theme.setup(root)
 pool=ThreadPoolExecutor(1)
@@ -142,6 +142,7 @@ button(f,"Apply bindings",lambda:apply("keys"))
 button(f,"Fill stock digits",lambda:[(m.set("None"),k.set(v)) for (m,k),v in zip(rows,"1234567890-=")])
 button(f,"Read from mouse",lambda:capture())
 button(f,"Apply all",lambda:apply_all())
+button(f,"Compare bindings",lambda:compare_bindings())
 heading("Solid lighting","Select a swatch to change its color")
 lights={}
 def paint(w,c):
@@ -373,6 +374,26 @@ def tick():
 if db.get("last"):
     name.set(db["last"])
     load()
+def compare_bindings():
+    global busy
+    if busy or calibrating or games or recovery.target:
+        return report("Finish other operations and stop automatic profiles or restore before comparing.")
+    busy=True
+    size=int(plate.get())
+    report("Comparing live and assigned bindings • no button presses needed…")
+    def done(result):
+        try:
+            profiles.atomic(folder/"binding-check.txt",result.encode("utf8"))
+            finish("Saved binding-check.txt in Profile folder")
+        except OSError:
+            finish("Could not save the comparison. The results are shown here.")
+        win=panel("Compare bindings")
+        tk.Label(win,text=result,font=("Consolas",10),justify="left",bg=bg,fg=ink).pack()
+        ttk.Button(win,text="Close",command=win.destroy).pack(pady=6)
+    submit(lambda:p.compare_bindings(size),done,
+           lambda err:finish("Binding comparison unavailable. Wake the mouse and check the dock."))
+
+
 def check_dock():
     global busy
     if busy: return

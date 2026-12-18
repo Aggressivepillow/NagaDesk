@@ -140,6 +140,8 @@ def apply_keys(d,bindings,guard=None):
         if key=="Keep":
             continue
         before=read_key(d,base+i)
+        if decode_key(before)[1]=="Keep":
+            raise ReportError(f"Button {i+1} has an unknown assignment. Select Keep to leave it unchanged.")
         after=bytes([0,base+i,0,2,2,MOD[mod],KEYS[key],0,0,0])
         if before!=after:
             changes.append((before,after))
@@ -216,19 +218,62 @@ class DrainWatch:
         if normal is not None and drop>=max(5,normal*2):
             return f"Fast drain: {drop} points in an hour (usual {normal:g})"
 
+def decode_key(r):
+    """Decode a validated normal-layer response only."""
+    if len(r)==10 and r[2]==0 and r[3]==2 and r[4] in (1,2) and not any(r[7:]):
+        mod=next((k for k,v in MOD.items() if v==r[5]),None)
+        key=next((k for k,v in KEYS.items() if v==r[6]),None)
+        if mod and key: return mod,key
+    return "None","Keep"
+
+
 def read_plate(d,size,slot=0,*,reader=None):
-    """Translate only unambiguous, normal-layer keyboard records."""
     start={6:80,12:64}[size]
-    modifiers={v:k for k,v in MOD.items()}
-    keys={v:k for k,v in KEYS.items()}
-    result=[]
-    for button in range(start,start+size):
-        r=(reader or read_key)(d,button,slot)
-        if r[3]==2 and r[4] in (1,2) and r[5] in modifiers and r[6] in keys and not any(r[7:]):
-            result.append((modifiers[r[5]],keys[r[6]]))
-        else:
-            result.append(("None","Keep"))
-    return result
+    return [decode_key((reader or read_key)(d,button,slot)) for button in range(start,start+size)]
+
+
+def compare_bindings(size):
+    """Compare current and assigned banks without activating them or returning key values."""
+    import mouse_options
+    start={6:80,12:64}[size]
+    stock="1234567890-="[:size]
+    def describe(d,slot,i):
+        button=start+i
+        try:
+            r=command(d,2,140,bytes([slot,button,0])+bytes(7))
+        except ReplyIDError:
+            return "ID"
+        except (OSError,RuntimeError):
+            return "Error"
+        if r[:2]!=bytes([slot,button]): return "Echo"
+        if r[2]: return f"L{r[2]}"
+        key=decode_key(r[:10])
+        if key[1]=="Keep":
+            return f"U{r[3]:02X}/{r[4]}" + ("+" if any(r[7:10]) else "")
+        return "OK" if key==("None",stock[i]) else "Diff"
+
+    with connect() as d:
+        try:
+            slots=mouse_options.inventory(d)
+        except (OSError,RuntimeError,ValueError):
+            slots=()
+        readings=[]
+        for slot in (0,*slots,0):
+            readings.append([describe(d,slot,i) for i in range(size)])
+    names=["Live A",*[f"Slot {n}" for n in slots],"Live B"]
+    lines=[("SIMULATION • " if demo else "")+"Read-only binding comparison",
+           f"{size} buttons • compared with stock keys in button order",
+           "Button"+"".join(f"{n:>9}" for n in names)]
+    for i,row in enumerate(zip(*readings),1):
+        lines.append(f"{i:>6}"+"".join(f"{v:>9}" for v in row))
+    if not slots: lines.append("Onboard list unavailable. Only live reads shown.")
+    changed=[str(i+1) for i,(a,b) in enumerate(zip(readings[0],readings[-1])) if a!=b]
+    lines.append("Live classifications changed on "+", ".join(changed) if changed else "Live classifications agreed on both passes.")
+    lines.extend(["OK = stock key. Diff = other known key. L = unexpected layer byte.",
+                  "U = unknown type/length (+ means extra data). ID or Echo = mismatched reply.",
+                  "No assignments changed. No profiles switched."])
+    return "\n".join(lines)
+
 
 def scan_plate(d,size,*,observations=None,targets=None):
     """Read-only UI scan. A partial result must never populate the editor."""
@@ -301,7 +346,7 @@ def diagnostics(size):
     from datetime import datetime
     if size not in (6,12):
         raise ValueError("Select the 6 or 12 button plate.")
-    lines=[("SIMULATION • " if demo else "")+"NagaDesk 0.18   •   Read-only check",
+    lines=[("SIMULATION • " if demo else "")+"NagaDesk 0.19   •   Read-only check",
            datetime.now().astimezone().isoformat(timespec="seconds")]
     issues=[]
 
