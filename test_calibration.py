@@ -117,3 +117,42 @@ class Wired(TestCase):
             session.undo()
             session.add(data,"Dock")
             self.assertEqual(session.source,"Dock")
+
+class PartialCapture(TestCase):
+    def sample(self,d,group,op,args):
+        self.assertEqual(group,21)
+        self.assertIn(op,(137,131,132))
+        n={137:26,131:12,132:0}[op]
+        return args[:80-n]+bytes([24])*n
+
+    def test_two_matching_partial_reads_are_separate(self):
+        with patch("calibration.wired_mouse",return_value=nullcontext(None)),patch("restore.serial",return_value="SERIAL999"),patch("protocol.command",side_effect=self.sample) as cmd:
+            result=c.capture(None,"USB",diagnostic=True)
+        self.assertEqual(cmd.call_count,14)
+        self.assertIsInstance(result,c.Partial)
+        self.assertIn("B2",result.preview())
+        with tempfile.TemporaryDirectory() as folder:
+            session=c.Session(folder)
+            path=result.save(folder)
+            content=path.read_text()
+            record=json.loads(content)
+            self.assertEqual(record["nonzero_after_header"],[26,12,0,0,0,0,0])
+            self.assertEqual([block["number"] for block in record["blocks"]],[1,2])
+            self.assertNotIn("SERIAL999",content)
+            self.assertNotIn("identity",content)
+            with self.assertRaises(ValueError): session.add(result,"USB")
+            self.assertFalse(session.file.exists())
+
+    def test_unstable_partial_or_changed_identity(self):
+        for after in ("ABC123","DEF456"):
+            with patch("protocol.connect",return_value=nullcontext(None)),patch("restore.serial",side_effect=["ABC123",after]),patch("calibration.read_image",side_effect=[b"x"+bytes(559),(b"y" if after=="ABC123" else b"x")+bytes(559)]):
+                with self.assertRaises(IOError): c.capture(None,diagnostic=True)
+
+    def test_empty_echo_not_exportable(self):
+        with patch("protocol.command",side_effect=lambda d,g,o,a:a):
+            with self.assertRaises(IOError): c.read_image(None,diagnostic=True)
+
+    def test_full_stays_supported(self):
+        with patch("protocol.connect",return_value=nullcontext(None)),patch("restore.serial",return_value="ABC123"),patch("protocol.command",side_effect=reply):
+            token,data=c.capture(None,diagnostic=True)
+        self.assertEqual(len(data),560)

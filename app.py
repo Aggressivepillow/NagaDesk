@@ -30,7 +30,7 @@ if os.name=="nt" and __name__=="__main__" and not CHECK:
 
 
 root=tk.Tk()
-root.title(("DEMO • " if DEMO else "")+"NagaDesk   /   0.23   /   Hardware preview")
+root.title(("DEMO • " if DEMO else "")+"NagaDesk   /   0.24   /   Hardware preview")
 bg,ink,accent=theme.BG,theme.TEXT,theme.LILAC
 style=theme.setup(root)
 pool=ThreadPoolExecutor(1)
@@ -758,9 +758,11 @@ def calibration_window():
     details.pack(anchor="w",pady=8)
     result=ttk.Label(win,wraplength=520,foreground=accent)
     result.pack(anchor="w",pady=6)
+    preview=tk.Label(win,text="",font=("Consolas",10),bg=bg,fg=ink,justify="left")
     actions=ttk.Frame(win)
     actions.pack(anchor="w",pady=8)
     def refresh():
+        preview.pack_forget()
         n=len(session.samples)
         title.configure(text=f"Wheel calibration   /   {n} of 7 captured")
         for i,item in enumerate(steps):
@@ -776,6 +778,7 @@ def calibration_window():
         global busy
         if busy or len(session.samples)>=7: return
         busy=True
+        preview.pack_forget()
         result.configure(text=source+" • Checking device identity and reading seven blocks twice…")
         def failed(err):
             global busy
@@ -785,10 +788,17 @@ def calibration_window():
             global busy
             busy=False
             try:
+                if isinstance(value,calibration.Partial):
+                    path=value.save(folder)
+                    result.configure(text=f"Two matching reads • diagnostic only. Saved {path.name} in Profile folder. "
+                                          "Leave settings unchanged. Below: byte offset and hex value.")
+                    preview.configure(text=value.preview())
+                    preview.pack(before=sources,anchor="w",pady=3)
+                    return
                 session.add(value,source)
                 refresh()
             except (ValueError,OSError) as err: failed(err)
-        submit(lambda:calibration.capture(session.identity,source),done,failed)
+        submit(lambda:calibration.capture(session.identity,source,diagnostic=True),done,failed)
     def rewind(reset=False):
         if busy or not session.samples: return
         if not messagebox.askyesno("Calibration","Remove all local samples? Export first to keep a copy." if reset else "Remove the last sample and repeat that step?",parent=win): return
@@ -817,6 +827,7 @@ def calibration_window():
     sources.pack(before=actions,anchor="w")
     capture_button=button(sources,"Capture via dock",take)
     cable_button=button(sources,"Capture via USB",lambda:take("USB"))
+    button(sources,"Profile folder",lambda:os.startfile(folder))
     ttk.Label(win,text="USB requires a data cable directly to the mouse. Use one connection for all steps.",
               foreground=theme.MUTED,wraplength=520).pack(before=actions,anchor="w",pady=4)
     undo=button(actions,"Undo",rewind)

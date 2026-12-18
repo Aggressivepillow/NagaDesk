@@ -34,6 +34,23 @@ def run():
             controls={w.cget("text") for row in window.winfo_children() for w in row.winfo_children()
                       if w.winfo_class()=="TButton" and w.winfo_ismapped()}
             assert {"Capture via USB","Capture via dock"} <= controls,controls
+            # Reproduce the two populated blocks and five header-only replies.
+            partial=app.calibration.Partial("USB",bytes(54)+bytes([20])*26+
+                                            bytes(68)+bytes([24])*12+bytes(400))
+            usb=next(w for row in window.winfo_children() for w in row.winfo_children()
+                     if w.winfo_class()=="TButton" and w.cget("text")=="Capture via USB")
+            with patch.object(app.calibration,"capture",return_value=partial) as capture:
+                usb.invoke()
+                app.pool.submit(lambda:None).result(timeout=5)
+                app.root.tk.call("after",180,"set","captureDone",1)
+                app.root.tk.call("vwait","captureDone")
+                app.root.update()
+                capture.assert_called_once_with(None,"USB",diagnostic=True)
+            assert (app.folder/"NagaDesk-wheel-USB-diagnostic.json").exists()
+            assert not (app.folder/"wheel-progress.json").exists()
+            assert any(w.winfo_class()=="Label" and "B2 " in w.cget("text") and w.winfo_ismapped()
+                       for w in window.winfo_children())
+            print("Partial USB wheel diagnostic displayed without advancing calibration.")
             window.tk.call(window.protocol("WM_DELETE_WINDOW"))
             assert not app.calibrating
             assert len(app.rows)==12

@@ -1,4 +1,4 @@
-NagaDesk 0.23 | Unofficial Windows hardware preview
+NagaDesk 0.24 | Unofficial Windows hardware preview
 Target: one Mouse Dock Pro (1532:00A4) paired to one Naga V2 Pro.
 No Synapse dependency. No cloud account. No pairing or firmware changes.
 Windows interface checked with simulated data. Physical hardware is unverified.
@@ -38,7 +38,7 @@ Setup and collects the ZIP, setup program and SHA-256 sums as artifacts.
 The workflow does not publish a release. Runner usage may be billable.
 See the Actions tab for the status of any submitted builds.
 
-GUIDED WHEEL CALIBRATION  /  VERSION 0.23
+GUIDED WHEEL CALIBRATION  /  VERSION 0.24
 This is a read-only measurement tool for Custom wheel settings. It cannot
 write custom tension, steps or curves. Only Synapse changes them during
 this procedure. Use one paired Naga V2 Pro with the Mouse Dock Pro.
@@ -49,6 +49,14 @@ this procedure. Use one paired Naga V2 Pro with the Mouse Dock Pro.
 2. Start this version. Check dock should show device matching available.
    Stop game profiles and reconnect restore. Choose Calibrate wheel.
    While this panel stays open, automatic battery polling pauses.
+   If only some blocks contain data and a required section is empty,
+   two identical reads are saved as a separate diagnostic. Find
+   NagaDesk-wheel-USB-diagnostic.json or NagaDesk-wheel-Dock-diagnostic.json
+   in Profile folder. Each connection keeps its latest diagnostic only.
+   The preview shows nonzero values in hex at decimal offsets within each
+   block. These bytes do not prove which settings they represent. No
+   calibration step advances. Leave Synapse settings unchanged.
+
 3. With Original highlighted, click Capture via dock. For an empty
    response, connect one Naga V2 Pro directly to the PC with a USB data
    cable, let Windows detect it, then click Capture via USB. The USB
@@ -275,7 +283,7 @@ OPTIONAL WINDOWS BUILD
 For a standalone setup program install Python 3.12 x64 and Inno Setup 6
 on a Windows build PC. Run Build-Installer.cmd. It runs Build-Windows.cmd
 first and then compiles NagaDesk.iss. On success the output is
-installer\NagaDesk-Setup-0.23.exe. This per-user installer includes the
+installer\NagaDesk-Setup-0.24.exe. This per-user installer includes the
 Python runtime. Exit NagaDesk before updating. The installer is unsigned.
 
 Build-Windows.cmd uses the Python 3.12 launcher to install build dependencies
