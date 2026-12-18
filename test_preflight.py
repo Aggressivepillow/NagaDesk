@@ -340,11 +340,11 @@ class CompactDockReplies(unittest.TestCase):
             return data
         with patch.object(self.device,"process",reply):
             report=p.compare_bindings(12)
-        self.assertEqual(report.count("L1"),10)
+        self.assertEqual(sum(line.count("L1") for line in report.splitlines()[3:15]),10)
         self.assertEqual(report.count("U01/1"),2)
         self.assertIn("Slot 5",report)
         self.assertNotIn("DEMOMOUSE",report)
-        self.assertEqual(len(self.reads),60)
+        self.assertEqual(len(self.reads),65)
 
     def test_unknown_button_two_blocks_batch_before_first_write(self):
         self.device.keys[bytes([0,65,0])]=bytes([0,65,0,1,1,0,0,0,0,0])
@@ -360,3 +360,31 @@ class CompactDockReplies(unittest.TestCase):
         self.assertIn("Only live",result)
         self.assertIn("changed on 1",result)
         self.assertEqual(len(self.reads),12)
+
+    def test_live_vs_assigned_and_alternate(self):
+        original=self.device.process
+        def reply(c,op,args,tx):
+            self.assertGreaterEqual(op,128)
+            data=original(c,op,args,tx)
+            if (c,op)==(2,140) and args[0] in (0,1):
+                if args[1]==65: return args[:3]+bytes([2,2,0,0x5A,0,0,0])
+                if args[1] in (68,69,70,71,73):
+                    return data[:2]+bytes([1])+data[3:]
+            return data
+        with patch.object(self.device,"process",reply):
+            report=p.compare_bindings(12)
+            self.assertIn("Matching records except slot ID: 1",report)
+            self.assertIn("5=OK",report)
+            self.assertEqual(p.plate_status(12,{2:"2"})[2],"Diff • Pad 2")
+            self.assertIn("PadSame",report.splitlines()[4])
+            self.assertEqual(sum(row.endswith("Same") for row in report.splitlines()[3:15]),5)
+            with p.connect() as d,self.assertRaises(p.ReportError):
+                p.apply_keys(d,[("None","1")]*12)
+
+    def test_unknown_record_categories(self):
+        for mask,key,expected in [(0,31,"OK"),(0,0x5A,"PadSame"),(0,0x59,"PadDiff"),
+                                  (8,31,"Mod?"),(1,31,"Chord"),(0,0,"Empty"),(0,253,"Key?")]:
+            data=bytes([0,65,0,2,2,mask,key,0,0,0])
+            self.assertEqual(p.keyboard_category(data,"2"),expected)
+            if expected not in ("OK","Chord"):
+                self.assertEqual(p.decode_key(data),("None","Keep"))

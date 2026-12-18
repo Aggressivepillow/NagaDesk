@@ -68,7 +68,7 @@ class OutputTest(unittest.TestCase):
         for key,state in [("KP_1",0),("Control_L",0),("2",4),("x",0)]:
             model.press(key,state)
             model.release()
-        self.assertEqual(model.values,["Keypad","Ctrl+2","Other"])
+        self.assertEqual(model.values,["Pad 1","Ctrl+2","Other"])
         self.assertEqual(model.verdict(1),"Check")
 
     def test_windows_lock_keys_do_not_modify_stock_keys(self):
@@ -87,4 +87,4 @@ class OutputTest(unittest.TestCase):
         self.assertEqual(output_label("equal",8|0x20000),"Alt+=")
         self.assertEqual(output_label("2",8|1),"Shift+2")
         self.assertEqual(output_label("2",8,windows=False),"Alt+2")
-        self.assertEqual(output_label("KP_5",8),"Keypad")
+        self.assertEqual(output_label("KP_5",8),"Pad 5")

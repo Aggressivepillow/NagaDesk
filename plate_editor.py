@@ -108,7 +108,7 @@ def output_label(keysym,state,*,windows=True):
     modifiers=[name for mask,name in ((4,"Ctrl"),(1,"Shift"),(0x20000 if windows else 8,"Alt"))
                if state & mask]
     if keysym.startswith("KP_"):
-        key="Keypad"
+        key="Pad "+keysym[-1] if keysym in {f"KP_{i}" for i in range(10)} else "Keypad"
     elif keysym in {f"F{i}" for i in range(1,25)}:
         key=keysym
     elif keysym in tuple("0123456789"):

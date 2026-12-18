@@ -232,46 +232,82 @@ def read_plate(d,size,slot=0,*,reader=None):
     return [decode_key((reader or read_key)(d,button,slot)) for button in range(start,start+size)]
 
 
+def keyboard_category(r,expected):
+    """Diagnostic classification only. Never treat an alternate layer as writable."""
+    if r[3]!=2 or r[4] not in (1,2) or any(r[7:]):
+        return f"U{r[3]:02X}/{r[4]}" + ("+" if any(r[7:]) else "")
+    if r[5] not in MOD.values(): return "Mod?"
+    if r[5]: return "Chord"
+    if r[6]==KEYS[expected]: return "OK"
+    if 0x59<=r[6]<=0x62:
+        return "PadSame" if "1234567890"[r[6]-0x59]==expected else "PadDiff"
+    if r[6]==0: return "Empty"
+    if r[6] in KEYS.values(): return "Diff"
+    if 0x53<=r[6]<=0x63: return "Keypad"
+    if 0xE0<=r[6]<=0xE7: return "ModKey"
+    if 0x32<=r[6]<=0x38: return "Symbol"
+    return "Key?"
+
+
 def compare_bindings(size):
-    """Compare current and assigned banks without activating them or returning key values."""
+    """Classify readings without exposing assigned keys or changing profiles."""
     import mouse_options
     start={6:80,12:64}[size]
     stock="1234567890-="[:size]
-    def describe(d,slot,i):
+
+    def sample(d,slot,i,layer=0):
         button=start+i
         try:
-            r=command(d,2,140,bytes([slot,button,0])+bytes(7))
+            r=command(d,2,140,bytes([slot,button,layer])+bytes(7))
         except ReplyIDError:
             return "ID"
         except (OSError,RuntimeError):
             return "Error"
-        if r[:2]!=bytes([slot,button]): return "Echo"
+        return r if r[:2]==bytes([slot,button]) else "Echo"
+
+    def describe(r,i):
+        if isinstance(r,str): return r
         if r[2]: return f"L{r[2]}"
-        key=decode_key(r[:10])
-        if key[1]=="Keep":
-            return f"U{r[3]:02X}/{r[4]}" + ("+" if any(r[7:10]) else "")
-        return "OK" if key==("None",stock[i]) else "Diff"
+        return keyboard_category(r,stock[i])
 
     with connect() as d:
         try:
             slots=mouse_options.inventory(d)
         except (OSError,RuntimeError,ValueError):
             slots=()
-        readings=[]
-        for slot in (0,*slots,0):
-            readings.append([describe(d,slot,i) for i in range(size)])
-    names=["Live A",*[f"Slot {n}" for n in slots],"Live B"]
+        banks=[[sample(d,slot,i) for i in range(size)] for slot in (0,*slots,0)]
+        comparisons=[]
+        for i,(first,last) in enumerate(zip(banks[0],banks[-1])):
+            if not isinstance(last,bytes) or last[2]!=1:
+                comparisons.append("-")
+            elif first!=last:
+                comparisons.append("Changed")
+            else:
+                alt=sample(d,0,i,1)
+                if isinstance(alt,str): comparisons.append(alt)
+                elif alt[2]!=1: comparisons.append("Layer?")
+                else: comparisons.append("Same" if alt==last else "Other")
+    readings=[[describe(r,i) for i,r in enumerate(bank)] for bank in banks]
+    names=["Live A",*[f"Slot {n}" for n in slots],"Live B","Alt"]
     lines=[("SIMULATION • " if demo else "")+"Read-only binding comparison",
            f"{size} buttons • compared with stock keys in button order",
            "Button"+"".join(f"{n:>9}" for n in names)]
-    for i,row in enumerate(zip(*readings),1):
+    for i,row in enumerate(zip(*readings,comparisons),1):
         lines.append(f"{i:>6}"+"".join(f"{v:>9}" for v in row))
     if not slots: lines.append("Onboard list unavailable. Only live reads shown.")
     changed=[str(i+1) for i,(a,b) in enumerate(zip(readings[0],readings[-1])) if a!=b]
     lines.append("Live classifications changed on "+", ".join(changed) if changed else "Live classifications agreed on both passes.")
-    lines.extend(["OK = stock key. Diff = other known key. L = unexpected layer byte.",
-                  "U = unknown type/length (+ means extra data). ID or Echo = mismatched reply.",
-                  "No assignments changed. No profiles switched."])
+    if all(isinstance(r,bytes) for r in banks[0]) and banks[0]==banks[-1]:
+        matches=[str(slot) for slot,bank in zip(slots,banks[1:-1])
+                 if all(isinstance(r,bytes) and r[1:]==v[1:] for r,v in zip(bank,banks[0]))]
+        if matches: lines.append("Matching records except slot ID: "+", ".join(matches))
+    unusual=[f"{i+1}={keyboard_category(r,stock[i])}" for i,r in enumerate(banks[-1])
+             if isinstance(r,bytes) and r[2]==1]
+    if unusual: lines.append("Unexpected layer data: "+", ".join(unusual))
+    lines.extend(["OK = stock. PadSame = same digit on keypad. Chord = modified key.",
+                  "L1 = unexpected layer. Alt compares a separate layer 1 read.",
+                  "Same = identical replies. Other = different. Neither proves the live key.",
+                  "Unknown or mismatched records remain protected. No settings changed."])
     return "\n".join(lines)
 
 
@@ -279,6 +315,7 @@ def scan_plate(d,size,*,observations=None,targets=None):
     """Read-only UI scan. A partial result must never populate the editor."""
     recovered=[]
     failures=[]
+    details={}
     base={6:80,12:64}[size]
 
     def read_button(device,button,slot):
@@ -298,7 +335,10 @@ def scan_plate(d,size,*,observations=None,targets=None):
                 if observations is not None: observations[index]="Read error"
                 failures.append((index,str(error)))
             else:
-                if observations is not None: observations[index]="Retry OK" if attempt else "OK"
+                if observations is not None:
+                    observations[index]="Retry OK" if attempt else "OK"
+                    if targets and targets.get(index):
+                        details[index]=keyboard_category(data,targets[index])
                 if attempt:
                     recovered.append(str(index))
                 return data
@@ -312,7 +352,11 @@ def scan_plate(d,size,*,observations=None,targets=None):
             if status not in ("OK","Retry OK"): continue
             target=targets.get(index)
             if key=="Keep":
-                observations[index]="Unknown binding"
+                category=details.get(index)
+                if category=="PadSame": observations[index]="Diff • Pad "+target
+                elif category in ("Mod?","Key?","ModKey","Symbol","Empty","Keypad","PadDiff"):
+                    observations[index]="Protected • "+category
+                else: observations[index]="Unknown binding"
             else:
                 binding=key if modifier=="None" else modifier+"+"+key
                 if target is None:
@@ -346,7 +390,7 @@ def diagnostics(size):
     from datetime import datetime
     if size not in (6,12):
         raise ValueError("Select the 6 or 12 button plate.")
-    lines=[("SIMULATION • " if demo else "")+"NagaDesk 0.19   •   Read-only check",
+    lines=[("SIMULATION • " if demo else "")+"NagaDesk 0.20   •   Read-only check",
            datetime.now().astimezone().isoformat(timespec="seconds")]
     issues=[]
 
