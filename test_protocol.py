@@ -88,3 +88,38 @@ class DockColor(unittest.TestCase):
         with patch("protocol.command",side_effect=[None,None,IOError("failed")]) as send:
             with self.assertRaises(IOError): p.lighting(None,True,"Static","#112233")
             self.assertEqual(send.call_count,3)
+
+@patch("protocol.sleep",lambda _:None)
+class ButtonTwo(unittest.TestCase):
+    pad=bytes([0,65,0,2,2,0,90,0,0,0])
+    top=bytes([0,65,0,2,2,0,31,0,0,0])
+
+    def test_swap_and_restore(self):
+        d=Device()
+        d.saved={65:self.pad,68:bytes([0,68,1,2,2,0,34,0,0,0])}
+        before=d.saved.copy()
+        p.set_button_two(d,"Top-row 2")
+        self.assertEqual(d.saved[65],self.top)
+        p.set_button_two(d,"Top-row 2")
+        p.set_button_two(d,"Numpad 2")
+        self.assertEqual(d.saved,before)
+        self.assertEqual([b[9:19] for b in d.calls if b[8]<128],[self.top,self.pad])
+
+    def test_reject_unexpected_mapping(self):
+        for index,value in enumerate((1,66,1,1,1,1,32,1,1,1)):
+            d=Device()
+            record=bytearray(self.pad)
+            record[index]=value
+            d.saved[65]=bytes(record)
+            with self.assertRaises(p.ReportError): p.set_button_two(d,"Top-row 2")
+            self.assertTrue(all(b[8]==140 for b in d.calls))
+
+    def test_unstable_read(self):
+        with patch("protocol.command",side_effect=[self.pad,self.top]) as cmd:
+            with self.assertRaises(p.ReportError): p.set_button_two(None,"Top-row 2")
+            self.assertTrue(all(call.args[2]==140 for call in cmd.call_args_list))
+
+    def test_ambiguous_write_no_resend(self):
+        with patch("protocol.command",side_effect=[self.pad,self.pad,IOError(),self.top,self.top]) as cmd:
+            with self.assertRaisesRegex(p.ReportError,"reads back"): p.set_button_two(None,"Top-row 2")
+            self.assertEqual([call.args[2] for call in cmd.call_args_list],[140,140,12,140,140])

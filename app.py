@@ -30,7 +30,7 @@ if os.name=="nt" and __name__=="__main__" and not CHECK:
 
 
 root=tk.Tk()
-root.title(("DEMO • " if DEMO else "")+"NagaDesk   /   0.20   /   Hardware preview")
+root.title(("DEMO • " if DEMO else "")+"NagaDesk   /   0.21   /   Hardware preview")
 bg,ink,accent=theme.BG,theme.TEXT,theme.LILAC
 style=theme.setup(root)
 pool=ThreadPoolExecutor(1)
@@ -374,6 +374,24 @@ def tick():
 if db.get("last"):
     name.set(db["last"])
     load()
+def change_two(win,target):
+    global busy
+    if busy or calibrating or games or recovery.target or plate.get()!="12":
+        return report("Select the 12-button plate and stop automatic operations before changing button 2.")
+    if not DEMO and not messagebox.askyesno("Change button 2 only",
+            f"Set live thumb button 2 to {target}? Use one paired Naga V2 Pro with its 12-button plate and Synapse closed. "
+            "Only a verified plain Numpad 2 or top-row 2 can be changed. "
+            "This does not update saved profiles. The change may reset on reconnect.",
+            parent=win,default="no"): return
+    win.destroy()
+    busy=True
+    report("Checking the live button 2 assignment…")
+    def job():
+        with p.connect() as d:
+            return p.set_button_two(d,target)
+    submit(job,finish,lambda err:finish("Button 2 • "+err))
+
+
 def compare_bindings():
     global busy
     if busy or calibrating or games or recovery.target:
@@ -389,7 +407,13 @@ def compare_bindings():
             finish("Could not save the comparison. The results are shown here.")
         win=panel("Compare bindings")
         tk.Label(win,text=result,font=("Consolas",10),justify="left",bg=bg,fg=ink).pack()
-        ttk.Button(win,text="Close",command=win.destroy).pack(pady=6)
+        bar=ttk.Frame(win)
+        bar.pack(pady=6)
+        if size==12:
+            label(bar,"Live button 2",10,accent)
+            button(bar,"Use top-row 2",lambda:change_two(win,"Top-row 2"))
+            button(bar,"Use Numpad 2",lambda:change_two(win,"Numpad 2"))
+        button(bar,"Close",win.destroy)
     submit(lambda:p.compare_bindings(size),done,
            lambda err:finish("Binding comparison unavailable. Wake the mouse and check the dock."))
 

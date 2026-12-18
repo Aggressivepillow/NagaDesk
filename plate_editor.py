@@ -99,7 +99,7 @@ def expected(index):
     return None
 
 
-def output_label(keysym,state,*,windows=True):
+def output_label(keysym,state,*,windows=True,keycode=None):
     # Only classify the few keys relevant to this test. Never retain arbitrary text.
     if keysym in ("Shift_L","Shift_R","Control_L","Control_R","Alt_L","Alt_R",
                   "Caps_Lock","Scroll_Lock","Num_Lock","ISO_Level3_Shift"):
@@ -107,7 +107,9 @@ def output_label(keysym,state,*,windows=True):
     # Tk on Windows assigns 0x08 to Num Lock. X11 commonly uses it for Alt.
     modifiers=[name for mask,name in ((4,"Ctrl"),(1,"Shift"),(0x20000 if windows else 8,"Alt"))
                if state & mask]
-    if keysym.startswith("KP_"):
+    if windows and keycode is not None and 0x60<=keycode<=0x69:
+        key=f"Pad {keycode-0x60}"
+    elif keysym.startswith("KP_"):
         key="Pad "+keysym[-1] if keysym in {f"KP_{i}" for i in range(10)} else "Keypad"
     elif keysym in {f"F{i}" for i in range(1,25)}:
         key=keysym
@@ -124,8 +126,8 @@ class ButtonTest:
         self.values=[]
         self.held=False
 
-    def press(self,keysym,state,*,windows=True):
-        value=output_label(keysym,state,windows=windows)
+    def press(self,keysym,state,*,windows=True,keycode=None):
+        value=output_label(keysym,state,windows=windows,keycode=keycode)
         if self.held or value is None or len(self.values)>=self.count: return
         self.held=True
         self.values.append(value)
@@ -183,7 +185,7 @@ def tester(win,count,demo):
         if event.keysym=="Escape":
             win.destroy()
         else:
-            model.press(event.keysym,event.state,windows=windows)
+            model.press(event.keysym,event.state,windows=windows,keycode=event.keycode)
             refresh()
         return "break"
 

@@ -88,3 +88,8 @@ class OutputTest(unittest.TestCase):
         self.assertEqual(output_label("2",8|1),"Shift+2")
         self.assertEqual(output_label("2",8,windows=False),"Alt+2")
         self.assertEqual(output_label("KP_5",8),"Pad 5")
+
+    def test_windows_digit_virtual_key(self):
+        from plate_editor import output_label
+        self.assertEqual(output_label("2",8,keycode=0x62),"Pad 2")
+        self.assertEqual(output_label("2",8,keycode=0x32),"2")

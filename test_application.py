@@ -35,7 +35,7 @@ class Application(unittest.TestCase):
         stack.enter_context(patch.dict(sys.modules,hid=None,pystray=None))
         stack.enter_context(patch.object(sys,"argv",["app.py","--demo"]))
         stack.enter_context(patch.object(protocol,"demo",None))
-        stack.enter_context(patch.multiple(tk,Tk=Control,Toplevel=Control,Entry=Control,Button=Control))
+        stack.enter_context(patch.multiple(tk,Tk=Control,Toplevel=Control,Label=Control,Entry=Control,Button=Control))
         stack.enter_context(patch.multiple(ttk,Style=Control,Frame=Control,Label=Control,Button=Control,Combobox=Control))
         stack.enter_context(patch("concurrent.futures.ThreadPoolExecutor",FastPool))
         stack.enter_context(patch("tkinter.messagebox.showinfo"))
@@ -144,3 +144,14 @@ class Application(unittest.TestCase):
         self.click("Low")
         self.click("Exit")
         self.assertEqual(protocol.demo.lights[255,0][-3:],bytes.fromhex("bea0ff"))
+
+    def test_isolated_button_two(self):
+        self.click("Compare bindings")
+        self.click("Use Numpad 2")
+        self.assertEqual(protocol.demo.keys[bytes([0,65,0])][6],90)
+        self.click("Compare bindings")
+        self.click("Use top-row 2")
+        self.assertEqual(protocol.demo.keys[bytes([0,65,0])][6],31)
+        self.assertEqual(protocol.demo.writes,2)
+        self.assertEqual(len(protocol.demo.keys),1)
+        self.assertFalse(protocol.demo.lights)

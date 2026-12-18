@@ -133,6 +133,40 @@ def read_key(d,button,slot=0):
         raise ReportError(f"02/8C unsupported binding length {r[4]}")
     return r[:10]
 
+def set_button_two(d,target):
+    """Only swap exact live unmodified keypad/top-row 2 on the 12-button bank."""
+    records={label:bytes([0,0x41,0,2,2,0,usage,0,0,0])
+             for label,usage in (("Top-row 2",0x1f),("Numpad 2",0x5a))}
+    wanted=records[target]
+    def read():
+        return command(d,2,140,bytes([0,0x41])+bytes(8))
+    before=read()
+    if before not in records.values():
+        raise ReportError("Unexpected button 2 record. Nothing written.")
+    if read()!=before:
+        raise ReportError("Button 2 changed between reads. Nothing written.")
+    if before==wanted:
+        return "Button 2 already reads as "+target+". Nothing written."
+    try:
+        command(d,2,12,wanted)
+        if read()!=wanted or read()!=wanted:
+            raise ReportError("Verification mismatch")
+    except (OSError,RuntimeError) as error:
+        # Never overwrite a third mapping or repeat a write on an uncertain response.
+        try:
+            current=read()
+            if current==before:
+                note="Original mapping still present."
+            elif current==wanted and read()==wanted:
+                note="Requested mapping now reads back. Test the physical button."
+            else:
+                note="State uncertain. Close Synapse and compare bindings again."
+        except (OSError,RuntimeError):
+            note="State uncertain. Compare bindings again before retrying."
+        raise ReportError("Button 2 could not be confirmed on the first attempt. "+note) from error
+    return "Verified live button 2 as "+target+". Check Windows output with Test buttons."
+
+
 def apply_keys(d,bindings,guard=None):
     base={12:64,6:80}[len(bindings)]
     changes=[]
@@ -390,7 +424,7 @@ def diagnostics(size):
     from datetime import datetime
     if size not in (6,12):
         raise ValueError("Select the 6 or 12 button plate.")
-    lines=[("SIMULATION • " if demo else "")+"NagaDesk 0.20   •   Read-only check",
+    lines=[("SIMULATION • " if demo else "")+"NagaDesk 0.21   •   Read-only check",
            datetime.now().astimezone().isoformat(timespec="seconds")]
     issues=[]
 
