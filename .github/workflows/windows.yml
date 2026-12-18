@@ -55,3 +55,4 @@ jobs:
             NagaDesk-Windows-x64.zip
             installer/*.exe
             SHA256SUMS.txt
+            NagaDesk-preview.png

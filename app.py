@@ -4,6 +4,7 @@ import json, os
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 import protocol as p
+import theme
 import profiles,simulator,apply_profile
 import calibration
 import automatic, plate_editor, mouse_options
@@ -29,19 +30,9 @@ if os.name=="nt" and __name__=="__main__" and not CHECK:
 
 
 root=tk.Tk()
-root.title(("DEMO • " if DEMO else "")+"NagaDesk   /   0.9   /   Hardware preview")
-bg="#191921"
-ink="#f3effc"
-accent="#cfb3ff"
-root.configure(bg=bg,padx=22,pady=16)
-root.option_add("*Font","{Segoe UI} 10")
-style=ttk.Style()
-style.theme_use("clam")
-style.configure(".",background=bg,foreground=ink)
-style.configure("TButton",background="#393449",padding=7,borderwidth=0)
-style.map("TButton",background=[("active","#524865")])
-style.configure("TCombobox",foreground="#211e2a",fieldbackground="#ffffff")
-style.map("TCombobox",fieldbackground=[("readonly","#f1ebfc")],foreground=[("readonly","#211e2a")])
+root.title(("DEMO • " if DEMO else "")+"NagaDesk   /   0.10   /   Hardware preview")
+bg,ink,accent=theme.BG,theme.TEXT,theme.LILAC
+style=theme.setup(root)
 pool=ThreadPoolExecutor(1)
 folder=Path(os.getenv("LOCALAPPDATA",Path.home()))/("NagaDesk-Demo" if DEMO else "NagaDesk")
 folder.mkdir(exist_ok=True)
@@ -53,7 +44,7 @@ except Exception as e:
     messagebox.showerror("Cannot open profiles",str(e))
     raise
 def line():
-    frame=ttk.Frame(root)
+    frame=ttk.Frame(main)
     frame.pack(fill="x",pady=2)
     return frame
 def label(frame,s,size=10,fg=ink):
@@ -67,10 +58,51 @@ def select(frame,values,width=10,editable=False):
     w.pack(side="left",padx=4)
     return w
 def button(frame,s,fn):
-    w=ttk.Button(frame,text=s,command=fn)
+    w=ttk.Button(frame,text=s,command=fn,style="Primary.TButton" if s in ("Save profile","Apply all","Capture","Use in editor") else "TButton")
     w.pack(side="left",padx=4)
     return w
-label(line(),"DEMO   /   Simulated mouse and dock" if DEMO else "NagaDesk   /   Naga V2 Pro  +  Mouse Dock Pro",16,accent)
+header=ttk.Frame(root,padding=(18,10))
+header.pack(fill="x")
+label(header,"NagaDesk",19,accent)
+label(header,"DEMO   /   Simulated devices" if DEMO else "Naga V2 Pro   /   Mouse Dock Pro",10,theme.MUTED)
+ttk.Button(header,text="Refresh",command=lambda:poll()).pack(side="right")
+power=ttk.Label(header,text="Checking receiver…",font=("Segoe UI",11,"bold"),foreground=accent)
+power.pack(side="right",padx=14)
+
+body=ttk.Frame(root)
+body.pack(fill="both",expand=True)
+sidebar=ttk.Frame(body,style="Panel.TFrame",padding=(10,6))
+sidebar.pack(side="left",fill="y")
+main=ttk.Frame(body,padding=(16,2,16,6))
+main.pack(side="left",fill="both",expand=True)
+def group(title):
+    ttk.Label(sidebar,text=title,style="Panel.TLabel",foreground=accent,
+              font=("Segoe UI",9,"bold")).pack(anchor="w",padx=10,pady=(10,3))
+def side(text,fn):
+    w=ttk.Button(sidebar,text=text,command=fn,style="Side.TButton")
+    w.pack(fill="x",pady=1)
+    return w
+def heading(text,hint=""):
+    row=line()
+    label(row,text,12,accent)
+    if hint: label(row,hint,9,theme.MUTED)
+group("DEVICE")
+side("Check dock",lambda:check_dock())
+side("DPI & polling",lambda:performance_window())
+side("Wheel & onboard",lambda:wheel_window())
+side("Calibrate wheel",lambda:calibration_window())
+side("Battery history",lambda:history_window())
+group("PROFILES")
+game_button=side("Game profiles",lambda:game_window())
+side("Backups",lambda:backup_window())
+side("Profile folder",lambda:os.startfile(folder))
+group("APPLICATION")
+startup_button=side("Start at sign-in",lambda:toggle_start())
+restore_button=side("Reconnect restore • off",lambda:toggle_restore())
+side("Minimize" if DEMO else "Hide to tray",lambda:hide())
+side("Exit",lambda:quit_app())
+active=ttk.Label(sidebar,text="Manual profiles",style="Panel.TLabel",foreground=accent,wraplength=184)
+active.pack(side="bottom",anchor="w",padx=10,pady=8)
 if DEMO:
     def simulate(level,state,online=True):
         if pending or busy: return
@@ -79,27 +111,25 @@ if DEMO:
     demo_bar=line()
     for title,level,charging,online in [("Normal",72,False,True),("Low",10,False,True),("Charging",60,True,True),("Full",100,True,True),("Offline",0,False,False)]:
         button(demo_bar,title,lambda n=level,c=charging,o=online:simulate(n,c,o))
-f=line()
-power=label(f,"Checking receiver…",11)
-button(f,"Refresh",lambda:poll())
-label(f,"Low alert")
-threshold=select(f,range(5,55,5),4)
-threshold.set("20")
-label(f,"%")
-button(f,"Check dock",lambda:check_dock())
+heading("Profile","Save on this PC or load an existing profile")
 f=line()
 name=select(f,list(db["profiles"]) or ["Default"],20,True)
 button(f,"Load",lambda:load())
 button(f,"Save profile",lambda:save())
-label(f,"Plate")
+label(f,"Plate",10,theme.MUTED)
 plate=select(f,[12,6],4)
 button(f,"Button map",lambda:button_map())
-label(line(),"Thumb buttons    /    Keep leaves the current assignment untouched",11,accent)
+f=line()
+label(f,"Low battery alert",10,theme.MUTED)
+threshold=select(f,range(5,55,5),4)
+threshold.set("20")
+label(f,"%")
+heading("Thumb buttons","Keep leaves the existing key unchanged on manual apply")
 rows=[]
 for i in range(12):
     if i%3==0:
         f=line()
-    label(f,f"{i+1:02}")
+    label(f,f"{i+1:02}",10,accent)
     rows.append((select(f,p.MOD,9),select(f,["Keep",*p.KEYS],10)))
 def resize(*_):
     for i,pair in enumerate(rows):
@@ -111,47 +141,32 @@ button(f,"Apply bindings",lambda:apply("keys"))
 button(f,"Fill stock digits",lambda:[(m.set("None"),k.set(v)) for (m,k),v in zip(rows,"1234567890-=")])
 button(f,"Read from mouse",lambda:capture())
 button(f,"Apply all",lambda:apply_all())
-label(line(),"Solid lighting    /    Click a swatch to choose a color",11,accent)
+heading("Solid lighting","Select a swatch to change its color")
 lights={}
 def paint(w,c):
-    r,g,b=bytes.fromhex(c[1:])
-    fg="#101018" if 299*r+587*g+114*b>128000 else "#ffffff"
+    fg=theme.swatch_ink(c)
     w.configure(text=c,background=c,foreground=fg,activebackground=c,activeforeground=fg)
 def choose(w):
     c=colorchooser.askcolor(w["text"])[1]
     if c: paint(w,c)
 for target in ["Mouse","Dock"]:
     f=line()
-    label(f,target.ljust(10))
-    sw=tk.Button(f,text="#bea0ff",bg="#bea0ff",width=10)
+    label(f,target,10,theme.MUTED).configure(width=8)
+    sw=tk.Button(f,text="#bea0ff",width=11,relief="flat",bd=0,pady=5,cursor="hand2")
+    paint(sw,"#bea0ff")
     sw.configure(command=lambda w=sw:choose(w))
     sw.pack(side="left",padx=5)
     lights[target]=sw
     button(f,"Off",lambda w=sw:paint(w,"#000000"))
     button(f,"Apply "+target.lower()+" lighting",lambda t=target:apply(t))
 button(f,"Match mouse",lambda:paint(lights["Dock"],lights["Mouse"]["text"]))
-f=line()
-button(f,"Backups",lambda:backup_window())
-button(f,"Profile folder",lambda:os.startfile(folder))
-startup_button=button(f,"Start at sign-in",lambda:toggle_start())
-button(f,"Minimize" if DEMO else "Hide to tray",lambda:hide())
-button(f,"Exit",lambda:quit_app())
-f=line()
-button(f,"DPI & polling",lambda:performance_window())
-button(f,"Battery history",lambda:history_window())
 recovery=restore.Restore()
-restore_button=button(f,"Reconnect restore • off",lambda:toggle_restore())
 allow_restore=False
 settings=([],1,None)
 wheel=None
-f=line()
-game_button=button(f,"Game profiles",lambda:game_window())
-button(f,"Wheel & onboard",lambda:wheel_window())
-button(f,"Calibrate wheel",lambda:calibration_window())
-active=label(f,"Manual profiles",10,accent)
-active.configure(wraplength=305)
-status=ttk.Label(root,text="Save stores settings on this PC. Apply writes to hardware.",wraplength=590,foreground=accent)
-status.pack(anchor="w",pady=8)
+status=ttk.Label(main,text="Save stores settings on this PC. Apply writes to hardware." if not DEMO else "Simulation only. Your real mouse and dock are unchanged.",
+                 wraplength=660,foreground=theme.MUTED,justify="left")
+status.pack(anchor="w",pady=(8,3),padx=4)
 def report(s):
     status.configure(text=s)
 def save():
@@ -245,6 +260,7 @@ def show_power(result):
     if warning or (event and event!=last):
         root.bell()
         pop=tk.Toplevel(root)
+        pop.configure(bg=bg)
         pop.title("NagaDesk Demo" if DEMO else "NagaDesk")
         pop.attributes("-topmost",True)
         ttk.Label(pop,text=f"Naga V2 Pro   •   {warning or event} ({pct}%)",padding=22).pack()
@@ -507,7 +523,7 @@ def calibration_window():
         n=len(session.samples)
         title.configure(text=f"Wheel calibration   /   {n} of 7 captured")
         for i,item in enumerate(steps):
-            item.configure(background=accent if i==n else "#383449" if i<n else bg,
+            item.configure(background=accent if i==n else theme.TINT if i<n else bg,
                            foreground=bg if i==n else ink)
         details.configure(text=calibration.instruction(n))
         result.configure(text=calibration.summary(session.samples))

@@ -1,6 +1,7 @@
 """Local side plate editor. Changes are staged until the user accepts them."""
 import tkinter as tk
 from tkinter import ttk
+import theme
 import protocol as p
 
 class Layout:
@@ -35,14 +36,14 @@ class Layout:
 
 def render(win,pairs,accept):
     layout=Layout(pairs)
-    ttk.Label(win,text=f"{len(pairs)}-button plate   /   Select a numbered button",font=("Segoe UI",13),foreground="#cfb3ff").pack(anchor="w")
+    ttk.Label(win,text=f"{len(pairs)}-button plate   /   Select a numbered button",font=("Segoe UI",13),foreground=theme.LILAC).pack(anchor="w")
     field=ttk.Frame(win)
     field.pack(pady=10)
     tiles=[]
     selected=0
     for i in range(len(pairs)):
-        tile=tk.Button(field,width=17,height=3,relief="flat",bd=0,activebackground="#bea0ff",
-                       activeforeground="#191921",command=lambda n=i:select(n))
+        tile=tk.Button(field,width=17,height=3,relief="flat",bd=0,activebackground=theme.LILAC,
+                       activeforeground=theme.DARK,command=lambda n=i:select(n))
         tile.grid(row=i//3,column=i%3,padx=3,pady=3)
         tiles.append(tile)
     controls=ttk.Frame(win)
@@ -54,14 +55,14 @@ def render(win,pairs,accept):
     for box in (mod,key):
         box.pack(side="left",padx=4)
         box.bind("<MouseWheel>",lambda e:"break")
-    note=ttk.Label(win,wraplength=480,foreground="#d7ccec")
+    note=ttk.Label(win,wraplength=480,foreground=theme.MUTED)
     note.pack(anchor="w",pady=8)
     def redraw():
         for i,tile in enumerate(tiles):
             changed=layout.original[i]!=layout.keys[i]
             tile.configure(text=f"{i+1:02}"+("   •" if changed else "")+"\n"+layout.caption(i),
-                           bg="#cfb3ff" if i==selected else "#393449",
-                           fg="#191921" if i==selected else "#f3effc")
+                           bg=theme.LILAC if i==selected else theme.FIELD,
+                           fg=theme.DARK if i==selected else theme.TEXT)
         others=layout.duplicates(selected)
         note.configure(text=("Also assigned to button "+", ".join(map(str,others))+". Duplicates are allowed."
                             if others else "A dot marks a change. Keep skips this button on manual apply."))

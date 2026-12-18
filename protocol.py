@@ -188,7 +188,7 @@ def read_plate(d,size,slot=0):
 def diagnostics(size):
     hid=backend()
     rows=hid.enumerate(0x1532,0xa4)
-    lines=[("SIMULATION • " if demo else "")+"NagaDesk 0.9   •   Read-only check",f"Mouse Dock Pro 1532:00A4   •   {len(rows)} HID interfaces"]
+    lines=[("SIMULATION • " if demo else "")+"NagaDesk 0.10   •   Read-only check",f"Mouse Dock Pro 1532:00A4   •   {len(rows)} HID interfaces"]
     if not rows:
         return "\n".join(lines+["Connect the dock to a USB port and try again."])
     for ring,title in [(True,"Dock firmware query"),(False,"Mouse battery query")]:

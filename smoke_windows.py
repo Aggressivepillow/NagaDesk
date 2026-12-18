@@ -12,6 +12,9 @@ def run():
             errors=[]
             app.root.report_callback_exception=lambda kind,err,tb:errors.append(err)
             app.root.update()
+            for state in ("readonly","disabled","focus"):
+                field=app.style.lookup("TCombobox","fieldbackground",(state,))
+                assert field in (app.theme.FIELD,app.theme.PANEL),field
             app.name.set("Demo")
             app.settings=([400,800,1600],2,500)
             app.save()
@@ -31,6 +34,17 @@ def run():
             window.tk.call(window.protocol("WM_DELETE_WINDOW"))
             assert not app.calibrating
             assert len(app.rows)==12
+            app.root.update()
+            print("Main window pixels",app.root.winfo_width(),app.root.winfo_height())
+            for pair in app.rows:
+                assert all(widget.winfo_ismapped() for widget in pair)
+            if os.environ.get("GITHUB_ACTIONS")=="true":
+                from preview_windows import render
+                for (_,box),key in zip(app.rows,"1234567890-="):
+                    box.set(key)
+                app.power.configure(text="72%   •   On battery")
+                app.report("Demo profile   •   Simulated devices")
+                render(app.root)
             assert not errors,errors
             print("Tk window, profile, DPI dialog and battery history passed.")
         finally:
