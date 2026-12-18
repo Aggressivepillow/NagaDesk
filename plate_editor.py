@@ -182,6 +182,14 @@ def tester(win,count,demo,rescan,*,wired=False):
         rows.append(cells)
 
     complete=False
+    checking=False
+    def check_focus():
+        nonlocal checking
+        checking=True
+        model.release()
+        win.focus_set()
+        prompt.configure(text="Press Space on your keyboard to check focus")
+
     def refresh():
         nonlocal complete
         n=len(model.values)
@@ -197,6 +205,8 @@ def tester(win,count,demo,rescan,*,wired=False):
             cells[3].configure(text=model.verdict(i),fg=theme.LILAC if model.verdict(i)=="Match" else theme.TEXT)
 
     def edit(action):
+        nonlocal checking
+        checking=False
         model.release()
         if action=="Undo" and model.values: model.values.pop()
         if action=="Restart": model.values.clear()
@@ -205,8 +215,15 @@ def tester(win,count,demo,rescan,*,wired=False):
         refresh()
 
     def press(event):
+        nonlocal checking
         if event.keysym=="Escape":
             win.destroy()
+        elif checking:
+            if event.keysym=="space":
+                checking=False
+                model.held=True
+                refresh()
+                focus_test.configure(text="Focus OK")
         else:
             model.press(event.keysym,event.state,windows=windows,keycode=event.keycode)
             refresh()
@@ -219,12 +236,18 @@ def tester(win,count,demo,rescan,*,wired=False):
 
     bar=ttk.Frame(win)
     bar.pack(pady=(12,0))
+    if wired:
+        focus_test=ttk.Button(bar,text="Check focus",command=check_focus,takefocus=False)
+        focus_test.pack(side="left",padx=3)
     for action in ("Skip","Undo","Restart"):
         ttk.Button(bar,text=action,command=lambda a=action:edit(a)).pack(side="left",padx=3)
     ttk.Button(bar,text="Close",command=win.destroy).pack(side="left",padx=3)
     win.bind("<KeyPress>",press)
     win.bind("<KeyRelease>",lambda e:model.release())
-    win.bind("<FocusOut>",lambda e:model.release())
+    def lost_focus(event):
+        model.release()
+        if wired: focus_test.configure(text="Check focus")
+    win.bind("<FocusOut>",lost_focus)
     win.after_idle(win.focus_set)
     refresh()
     return update

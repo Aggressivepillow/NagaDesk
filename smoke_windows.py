@@ -63,6 +63,11 @@ def run():
                 assert read.call_count==1
                 assert any(w.winfo_class()=="TLabel" and w.cget("text")=="USB keyboard interface listed"
                            for w in test.winfo_children())
+                focus=next(w for row in test.winfo_children() for w in row.winfo_children()
+                           if w.winfo_class()=="TButton" and w.cget("text")=="Check focus")
+                focus.invoke()
+                assert any(w.winfo_class()=="TLabel" and "Press Space" in w.cget("text")
+                           for w in test.winfo_children())
                 test.destroy()
             print("USB button tester displayed a simulated wired result.")
             assert len(app.rows)==12

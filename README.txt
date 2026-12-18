@@ -43,7 +43,8 @@ Connect the mouse with a data cable. Select the correct plate and click
 Test USB keys beside Keep top-row 2. Check the USB read column, active
 slot and whether Windows lists a USB keyboard interface. The interface
 listing alone cannot prove a key event arrived. Only the focused window
-listens. Tap each thumb button in order and click Skip for a missing key.
+listens. Click Check focus and press Space on your physical keyboard.
+Focus OK confirms that Space arrived without filling a row. Tap each thumb button in order and click Skip for a missing key.
 The keyboard also counts. Do not type while testing. No assignments change.
 Test buttons still checks the dock. Apply bindings still targets the dock.
 
