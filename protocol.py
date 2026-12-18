@@ -186,37 +186,68 @@ def read_plate(d,size,slot=0):
     return result
 
 def diagnostics(size):
-    hid=backend()
-    rows=hid.enumerate(0x1532,0xa4)
-    lines=[("SIMULATION • " if demo else "")+"NagaDesk 0.10   •   Read-only check",f"Mouse Dock Pro 1532:00A4   •   {len(rows)} HID interfaces"]
-    if not rows:
-        return "\n".join(lines+["Connect the dock to a USB port and try again."])
-    for ring,title in [(True,"Dock firmware query"),(False,"Mouse battery query")]:
+    """Independent read probes. Never include raw USB errors, paths or key values."""
+    import performance, mouse_options, restore
+    from datetime import datetime
+    if size not in (6,12):
+        raise ValueError("Select the 6 or 12 button plate.")
+    lines=[("SIMULATION • " if demo else "")+"NagaDesk 0.11   •   Read-only check",
+           datetime.now().astimezone().isoformat(timespec="seconds")]
+    issues=[]
+
+    def check(label, read):
         try:
-            with connect(ring) as d:
-                if ring:
-                    lines.append(title+" passed")
-                else:
-                    from performance import rate_summary
-                    try:
-                        lines.append(rate_summary(d))
-                    except (ValueError,IOError) as e:
-                        lines.append("Polling unavailable • "+str(e))
-                    from restore import serial
-                    lines.append("Automatic device matching   •   "+("Available" if serial(d) else "Unavailable"))
-                    level=command(d,7,128,[0,0])[1]
-                    lines.append(f"{title} passed   •   {round(level*100/255)}%")
-                    try:
-                        flag=command(d,7,132,[0,0])[1]
-                        lines.append("Charge status   •   "+{0:"On battery",1:"Charging"}.get(flag,"Unknown"))
-                    except IOError:
-                        lines.append("Charge status unavailable")
-                    try:
-                        keys=read_plate(d,size)
-                        n=sum(k!="Keep" for _,k in keys)
-                        lines.append(f"{size}-button bank readable   •   {n} recognized keyboard bindings")
-                    except IOError as err:
-                        lines.append("Button read failed   •   "+str(err))
-        except Exception as err:
-            lines.append(title+" failed   •   "+str(err))
-    return "\n".join(lines+["No settings changed. Lighting and key output require a physical check."])
+            detail=read()
+        except (OSError, ValueError, IndexError, RuntimeError):
+            detail=None
+        if detail is None:
+            issues.append(label)
+            lines.append("CHECK   "+label+"   •   Unavailable or unsupported")
+        else:
+            lines.append("PASS   "+label+"   •   "+detail)
+
+    def dpi():
+        values,active=performance.parse(performance.read(d,"dpi"))
+        return f"{values[active-1]} active, stages {values}"
+
+    def wheel():
+        active,count=mouse_options.stages(d)
+        return f"Preset {active} of {count} enabled"
+
+    def buttons():
+        keys=read_plate(d,size)
+        n=sum(k!="Keep" for _,k in keys)
+        return f"{n} recognized keyboard bindings, {size-n} other or unknown"
+
+    def dock():
+        with connect(True):
+            return "Firmware query answered"
+
+    try:
+        rows=backend().enumerate(0x1532,0xa4)
+    except (OSError, RuntimeError, ImportError):
+        rows=None
+    if not rows:
+        lines.append("CHECK   Connect the dock to a USB port and try again." if rows==[] else
+                     "CHECK   USB enumeration failed. Close other device software and retry.")
+    else:
+        lines.append(f"Mouse Dock Pro 1532:00A4   •   {len(rows)} HID interfaces")
+        check("Dock",dock)
+        probe=[]
+        try:
+            with connect(probe=probe) as d:
+                level=round(probe[0][1]*100/255)
+                lines.append(f"PASS   Battery   •   {level}%")
+                check("Charge status",lambda:{0:"On battery",1:"Charging"}.get(command(d,7,132,[0,0])[1]))
+                check("Polling",lambda:performance.rate_summary(d))
+                check("DPI",dpi)
+                check("Wheel",wheel)
+                check("Onboard profiles",lambda:f"{len(mouse_options.inventory(d))} assigned")
+                check(f"{size}-button bank",buttons)
+                check("Automatic device matching",lambda:"Available" if restore.serial(d) else None)
+        except (OSError, RuntimeError, ValueError):
+            issues.append("Mouse")
+            lines.append("CHECK   Mouse connection failed. Wake the mouse and exit Synapse.")
+        lines.append("Review CHECK items before applying settings." if issues else "All requested reads passed.")
+    lines.append("No settings changed. Verify lighting, key output and wheel feel by hand.")
+    return "\n".join(lines)

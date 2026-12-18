@@ -69,6 +69,33 @@ class SimulatedDock(unittest.TestCase):
             self.assertIn("500 Hz",result)
             self.assertIn(f"{size} recognized",result)
         self.assertEqual(self.device.writes,0)
+    def test_extended_report(self):
+        self.device.keys[bytes([0,64,0])]=bytes([0,64,0,2,2,0,69,0,0,0])
+        result=p.diagnostics(12)
+        for expected in ("800 active", "Preset 2 of 6", "2 assigned", "All requested reads passed"):
+            self.assertIn(expected,result)
+        for private in ("DEMOMOUSE01","F12"):
+            self.assertNotIn(private,result)
+        self.assertEqual(self.device.writes,0)
+
+    def test_partial_report(self):
+        self.device.dpi=bytes(38)
+        with patch("mouse_options.stages",side_effect=IOError("PRIVATE")):
+            result=p.diagnostics(6)
+        self.assertIn("CHECK   DPI",result)
+        self.assertIn("CHECK   Wheel",result)
+        self.assertIn("6 recognized",result)
+        self.assertNotIn("PRIVATE",result)
+        self.assertNotIn("All requested reads passed",result)
+        self.assertEqual(self.device.writes,0)
+
+    def test_failed_enumeration(self):
+        with patch.object(self.device,"enumerate",side_effect=OSError("PRIVATE")):
+            result=p.diagnostics(12)
+        self.assertIn("enumeration failed",result)
+        self.assertNotIn("PRIVATE",result)
+        self.assertEqual(self.device.writes,0)
+
     def test_power(self):
         self.assertEqual(p.battery(),(72,"On battery"))
         self.device.connected=False

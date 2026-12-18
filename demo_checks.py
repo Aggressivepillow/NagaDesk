@@ -77,6 +77,13 @@ def exercise(phase):
                 battery("Full", "100% • Charging", "Fully charged (100%)")
                 battery("Offline", "Battery unavailable")
                 battery("Normal", "72% • On battery")
+                with patch("tkinter.messagebox.showinfo") as popup:
+                    click("Check dock")
+                    report = (app.folder / "dock-check.txt").read_text(encoding="utf8")
+                    popup.assert_called_once_with("Dock check", report)
+                    require("All requested reads passed." in report and not app.p.demo.writes,
+                            "Read-only diagnostics failed")
+                    print("PASS read-only dock report and on-screen results")
                 click("Fill stock digits")
                 require(bindings() == stock, "Stock key layout mismatch")
                 app.name.set("Gaming")

@@ -19,3 +19,7 @@ Keep device profiles, game paths, calibration reports and logs on your own compu
 ### Automated demo testing
 
 Run `python demo_checks.py` with Python 3.12 and Tk on a desktop, or use Self-Test.cmd for all checks. GitHub Actions runs the same demo test on Windows before packaging. It checks low and full popups, duplicate suppression, charging, disconnect and recovery, then saves Gaming, tests a temporary remap, applies stock bindings and verifies simulated lighting. A second process reloads the profile. Both use a temporary directory and block HID imports. No real device or existing profile is required.
+
+### Read-only hardware check
+
+Exit Synapse and other mouse utilities, wake the mouse and open NagaDesk. Choose the installed 6- or 12-button plate and click **Check dock**. Open **Profile folder** to find the latest dock-check.txt. Each PASS confirms a readable setting only. CHECK indicates a missing, unrecognized or unavailable response. Polling reports the configured rate. The report omits serial numbers, key values and USB paths. Demo reports are marked SIMULATION and saved separately.

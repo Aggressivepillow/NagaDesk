@@ -30,7 +30,7 @@ if os.name=="nt" and __name__=="__main__" and not CHECK:
 
 
 root=tk.Tk()
-root.title(("DEMO • " if DEMO else "")+"NagaDesk   /   0.10   /   Hardware preview")
+root.title(("DEMO • " if DEMO else "")+"NagaDesk   /   0.11   /   Hardware preview")
 bg,ink,accent=theme.BG,theme.TEXT,theme.LILAC
 style=theme.setup(root)
 pool=ThreadPoolExecutor(1)
@@ -295,9 +295,11 @@ if db.get("last"):
 def check_dock():
     global busy
     if busy: return
+    if games or recovery.target or calibrating:
+        return report("Stop game profiles, armed reconnect restore and calibration before checking.")
     busy=True
     size=int(plate.get())
-    report("Reading the dock, battery and selected button bank…")
+    report("Checking dock, power, DPI, polling, buttons and wheel…")
     def done(result):
         dest=folder/"dock-check.txt"
         try:
