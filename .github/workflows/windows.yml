@@ -4,7 +4,7 @@ on:
   push:
     tags: ["v*"]
     branches: [main]
-    paths: [".github/workflows/windows.yml"]
+    paths: [".github/workflows/windows.yml", "**.py", "*.cmd", "*.iss", "requirements.txt"]
 permissions:
   contents: read
 jobs:
@@ -19,6 +19,8 @@ jobs:
         with:
           python-version: "3.12"
           architecture: x64
+      - name: Verify Demo Mode alerts, Apply all and restart
+        run: python demo_checks.py
       - name: Test and package
         shell: pwsh
         run: |

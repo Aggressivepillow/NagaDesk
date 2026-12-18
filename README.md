@@ -12,6 +12,10 @@ The live preview includes 6- and 12-button keyboard assignments, fixed colors or
 
 ## Windows builds
 
-The Windows workflow runs on manual dispatch, version tags, or a change to the workflow file on main. It runs automated tests, checks the Tk interface with simulated inputs, checks the packaged app in simulation, and builds an unsigned per-user installer. The workflow uploads a portable ZIP, setup program and SHA-256 checksums as artifacts for seven days. It does not publish releases.
+The Windows workflow runs on manual dispatch, version tags, or changes to Python, build scripts, requirements or the workflow on main. It runs automated tests, checks the Tk interface with simulated inputs, checks the packaged app in simulation, and builds an unsigned per-user installer. The workflow uploads a portable ZIP, setup program and SHA-256 checksums as artifacts for seven days. It does not publish releases.
 
 Keep device profiles, game paths, calibration reports and logs on your own computer. Review any diagnostics before posting them publicly.
+
+### Automated demo testing
+
+Run `python demo_checks.py` with Python 3.12 and Tk on a desktop, or use Self-Test.cmd for all checks. GitHub Actions runs the same demo test on Windows before packaging. It checks low and full popups, duplicate suppression, charging, disconnect and recovery, then saves Gaming, tests a temporary remap, applies stock bindings and verifies simulated lighting. A second process reloads the profile. Both use a temporary directory and block HID imports. No real device or existing profile is required.
