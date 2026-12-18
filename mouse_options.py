@@ -37,11 +37,14 @@ def inventory(d):
     count=query(d,5,128,1)[0]
     if capacity!=5 or not 1<=count<=capacity:
         raise p.ReportError(f"05/8A capacity {capacity}, 05/80 count {count} (expected 5 and 1–5)")
-    result=query(d,5,129,6)
+    result=p.command(d,5,129,bytes(6))
+    # Keep the original request. Require a complete counted or padded list.
+    if len(result) not in (1+count,1+capacity):
+        raise p.ReportError(f"05/81 got {len(result)} bytes for {count} assigned, capacity {capacity}")
     slots=tuple(result[1:1+count])
-    if (result[0]!=capacity or len(set(slots))!=count or any(not 1<=n<=capacity for n in slots)
+    if (result[0] not in (capacity,count) or len(set(slots))!=count or any(not 1<=n<=capacity for n in slots)
         or any(result[1+count:6])):
-        raise p.ReportError("05/81 slot list disagrees with capacity or count")
+        raise p.ReportError(f"05/81 invalid list (header {result[0]}, count {count}, capacity {capacity})")
     return slots
 
 def inspect(d):

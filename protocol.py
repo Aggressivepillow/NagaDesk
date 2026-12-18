@@ -62,7 +62,8 @@ def command(d,c,op,args,tx=31):
         raise ReportError(f"{tag} checksum mismatch")
     if b[1]!=2:
         raise ReportError(f"{tag} returned status {b[1]:02X}")
-    if op>=128 and b[6]<len(args):
+    # The list decoder validates its own variable-length payload against 05/80.
+    if op>=128 and (c,op)!=(5,129) and b[6]<len(args):
         raise ReportError(f"{tag} payload {b[6]}/{len(args)} bytes")
     return b[9:9+b[6]]
 
@@ -112,11 +113,15 @@ def alert(level,state,threshold,last):
         return "Low battery"
     return last if last=="Low battery" else None
 
+class KeyEchoError(ReportError):
+    """A valid packet echoed a different slot, button or layer."""
+
+
 def read_key(d,button,slot=0):
     head=bytes([slot,button,0])
     r=command(d,2,140,head+bytes(7))
     if r[:3]!=head:
-        raise ReportError("02/8C slot, button or layer mismatch")
+        raise KeyEchoError(f"02/8C expected {head.hex('-')}, got {r[:3].hex('-')} (slot-button-layer)")
     if r[4]>5:
         raise ReportError(f"02/8C unsupported binding length {r[4]}")
     return r[:10]
@@ -210,7 +215,7 @@ def diagnostics(size):
     from datetime import datetime
     if size not in (6,12):
         raise ValueError("Select the 6 or 12 button plate.")
-    lines=[("SIMULATION • " if demo else "")+"NagaDesk 0.12   •   Read-only check",
+    lines=[("SIMULATION • " if demo else "")+"NagaDesk 0.13   •   Read-only check",
            datetime.now().astimezone().isoformat(timespec="seconds")]
     issues=[]
 
@@ -244,15 +249,33 @@ def diagnostics(size):
         return ("On battery","Charging")[flag]
 
     def buttons():
+        recovered=[]
+        mismatches=[]
         def read_button(device,button,slot):
+            index=button-{6:80,12:64}[size]+1
             try:
                 return read_key(device,button,slot)
+            except KeyEchoError:
+                # Only retry the same read, never reinterpret the returned button.
+                if demo is None: sleep(.12)
+                try:
+                    result=read_key(device,button,slot)
+                except KeyEchoError as second:
+                    mismatches.append((index,str(second)))
+                    return bytes(10)  # diagnostic-only unknown, never imported
+                except ReportError as error:
+                    raise ReportError(f"Button {index} • retry • {error}") from error
+                recovered.append(str(index))
+                return result
             except ReportError as error:
-                index=button-{6:80,12:64}[size]+1
                 raise ReportError(f"Button {index} • {error}") from error
         keys=read_plate(d,size,reader=read_button)
+        if mismatches:
+            failed=", ".join(str(i) for i,_ in mismatches)
+            raise ReportError(f"Mismatch after retry on {failed} • first {mismatches[0][1]}")
         n=sum(k!="Keep" for _,k in keys)
-        return f"{n} recognized keyboard bindings, {size-n} other or unknown"
+        note=" • retry matched on "+", ".join(recovered) if recovered else ""
+        return f"{n} recognized keyboard bindings, {size-n} other or unknown"+note
 
     def dock():
         with connect(True):

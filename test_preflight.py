@@ -189,3 +189,60 @@ class DockReportDetails(unittest.TestCase):
             result=p.diagnostics(12)
         self.assertIn("07/84 returned status 05",result)
         self.assertIn("PASS   12-button bank",result)
+
+class CompactDockReplies(unittest.TestCase):
+    def setUp(self):
+        device=simulator.Demo()
+        self.enterContext(patch.object(p,"demo",device))
+        self.original=device.process
+        self.enterContext(patch.object(device,"process",self.reply))
+        self.device=device
+        self.listing=bytes([3,1,3,5])
+        self.stale={}
+        self.reads=[]
+
+    def reply(self,c,op,args,tx):
+        if (c,op)==(5,128): return bytes([3])
+        if (c,op)==(5,129): return self.listing
+        data=self.original(c,op,args,tx)
+        if (c,op)==(2,140):
+            button=args[1]
+            self.reads.append(button)
+            if self.stale.get(button,0):
+                self.stale[button]-=1
+                return bytes([0,button-1,0])+data[3:]
+        return data
+
+    def tearDown(self):
+        self.assertEqual(self.device.writes,0)
+
+    def test_compact(self):
+        for header in (3,5):
+            self.listing=bytes([header,1,3,5])
+            with p.connect() as d:
+                self.assertEqual(mouse_options.inventory(d),(1,3,5))
+
+    def test_inconsistent_list(self):
+        for listing in ([],[3,1,2],[3,1,2,2],[3,1,2,6],[4,1,2,3],[5,1,2,3,0,4]):
+            self.listing=bytes(listing)
+            with p.connect() as d, self.assertRaises(p.ReportError):
+                mouse_options.inventory(d)
+
+    def test_transient_button_five(self):
+        self.stale={68:1}
+        result=p.diagnostics(12)
+        self.assertIn("retry matched on 5",result)
+        self.assertIn("3 assigned",result)
+        self.assertEqual(self.reads.count(68),2)
+
+    def test_wrong_echo_never_accepted(self):
+        self.stale={68:4,70:2}
+        result=p.diagnostics(12)
+        self.assertIn("CHECK   12-button bank",result)
+        self.assertIn("5, 7",result)
+        self.assertIn("expected 00-44-00, got 00-43-00",result)
+        self.assertEqual(self.reads[-1],75)
+        with p.connect() as d, self.assertRaises(p.KeyEchoError):
+            p.read_plate(d,12)
+        with p.connect() as d, self.assertRaises(p.KeyEchoError):
+            p.apply_keys(d,[("None","A")]*12)
