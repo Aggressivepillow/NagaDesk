@@ -34,19 +34,36 @@ def packet(tx,c,op,args):
     b[89]=reduce(xor,b[3:89])
     return bytes(b)
 
+class ReportError(IOError):
+    """Only fixed descriptions and numeric protocol metadata may enter the report."""
+
+
 def command(d,c,op,args,tx=31):
     request=packet(tx,c,op,args)
-    if d.send_feature_report(request)!=91:
-        raise IOError("Short HID write")
+    tag=f"{c:02X}/{op:02X}"
+    try:
+        sent=d.send_feature_report(request)
+    except (OSError,RuntimeError) as exc:
+        raise ReportError(f"{tag} HID request failed") from exc
+    if sent!=91:
+        raise ReportError(f"{tag} short HID request")
     if demo is None: sleep(.065)
-    b=bytes(d.get_feature_report(0,91))
-    if (len(b)!=91 or b[0]!=0 or b[2]!=tx or b[7:9]!=request[7:9]
-        or b[89]!=reduce(xor,b[3:89]) or b[6]>80):
-        raise IOError(f"Invalid reply to {c:02X}/{op:02X}. Exit other RGB software.")
+    try:
+        b=bytes(d.get_feature_report(0,91))
+    except (OSError,RuntimeError) as exc:
+        raise ReportError(f"{tag} HID read failed") from exc
+    if len(b)!=91:
+        raise ReportError(f"{tag} received {len(b)}/91 bytes")
+    if b[0]!=0 or b[6]>80:
+        raise ReportError(f"{tag} invalid report header")
+    if b[2]!=tx or b[7:9]!=request[7:9]:
+        raise ReportError(f"{tag} reply ID mismatch (tx {b[2]:02X}, command {b[7]:02X}/{b[8]:02X})")
+    if b[89]!=reduce(xor,b[3:89]):
+        raise ReportError(f"{tag} checksum mismatch")
     if b[1]!=2:
-        raise IOError(f"{c:02X}/{op:02X} returned status {b[1]:02X}")
+        raise ReportError(f"{tag} returned status {b[1]:02X}")
     if op>=128 and b[6]<len(args):
-        raise IOError("Incomplete read")
+        raise ReportError(f"{tag} payload {b[6]}/{len(args)} bytes")
     return b[9:9+b[6]]
 
 @contextmanager
@@ -98,8 +115,10 @@ def alert(level,state,threshold,last):
 def read_key(d,button,slot=0):
     head=bytes([slot,button,0])
     r=command(d,2,140,head+bytes(7))
-    if r[:3]!=head or r[4]>5:
-        raise IOError("Unexpected button reply")
+    if r[:3]!=head:
+        raise ReportError("02/8C slot, button or layer mismatch")
+    if r[4]>5:
+        raise ReportError(f"02/8C unsupported binding length {r[4]}")
     return r[:10]
 
 def apply_keys(d,bindings,guard=None):
@@ -171,14 +190,14 @@ class DrainWatch:
         if normal is not None and drop>=max(5,normal*2):
             return f"Fast drain: {drop} points in an hour (usual {normal:g})"
 
-def read_plate(d,size,slot=0):
+def read_plate(d,size,slot=0,*,reader=None):
     """Translate only unambiguous, normal-layer keyboard records."""
     start={6:80,12:64}[size]
     modifiers={v:k for k,v in MOD.items()}
     keys={v:k for k,v in KEYS.items()}
     result=[]
     for button in range(start,start+size):
-        r=read_key(d,button,slot)
+        r=(reader or read_key)(d,button,slot)
         if r[3]==2 and r[4] in (1,2) and r[5] in modifiers and r[6] in keys and not any(r[7:]):
             result.append((modifiers[r[5]],keys[r[6]]))
         else:
@@ -191,18 +210,22 @@ def diagnostics(size):
     from datetime import datetime
     if size not in (6,12):
         raise ValueError("Select the 6 or 12 button plate.")
-    lines=[("SIMULATION • " if demo else "")+"NagaDesk 0.11   •   Read-only check",
+    lines=[("SIMULATION • " if demo else "")+"NagaDesk 0.12   •   Read-only check",
            datetime.now().astimezone().isoformat(timespec="seconds")]
     issues=[]
 
     def check(label, read):
+        reason="Unavailable or unsupported"
         try:
             detail=read()
+        except ReportError as error:
+            detail=None
+            reason=str(error)
         except (OSError, ValueError, IndexError, RuntimeError):
             detail=None
         if detail is None:
             issues.append(label)
-            lines.append("CHECK   "+label+"   •   Unavailable or unsupported")
+            lines.append("CHECK   "+label+"   •   "+reason)
         else:
             lines.append("PASS   "+label+"   •   "+detail)
 
@@ -214,8 +237,20 @@ def diagnostics(size):
         active,count=mouse_options.stages(d)
         return f"Preset {active} of {count} enabled"
 
+    def charge():
+        flag=command(d,7,132,[0,0])[1]
+        if flag not in (0,1):
+            raise ReportError(f"07/84 unknown charge flag 0x{flag:02X}")
+        return ("On battery","Charging")[flag]
+
     def buttons():
-        keys=read_plate(d,size)
+        def read_button(device,button,slot):
+            try:
+                return read_key(device,button,slot)
+            except ReportError as error:
+                index=button-{6:80,12:64}[size]+1
+                raise ReportError(f"Button {index} • {error}") from error
+        keys=read_plate(d,size,reader=read_button)
         n=sum(k!="Keep" for _,k in keys)
         return f"{n} recognized keyboard bindings, {size-n} other or unknown"
 
@@ -238,7 +273,7 @@ def diagnostics(size):
             with connect(probe=probe) as d:
                 level=round(probe[0][1]*100/255)
                 lines.append(f"PASS   Battery   •   {level}%")
-                check("Charge status",lambda:{0:"On battery",1:"Charging"}.get(command(d,7,132,[0,0])[1]))
+                check("Charge status",charge)
                 check("Polling",lambda:performance.rate_summary(d))
                 check("DPI",dpi)
                 check("Wheel",wheel)

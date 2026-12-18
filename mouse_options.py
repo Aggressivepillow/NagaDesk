@@ -36,12 +36,12 @@ def inventory(d):
     capacity=query(d,5,138,1)[0]
     count=query(d,5,128,1)[0]
     if capacity!=5 or not 1<=count<=capacity:
-        raise IOError("Unrecognized onboard capacity or count.")
+        raise p.ReportError(f"05/8A capacity {capacity}, 05/80 count {count} (expected 5 and 1–5)")
     result=query(d,5,129,6)
     slots=tuple(result[1:1+count])
     if (result[0]!=capacity or len(set(slots))!=count or any(not 1<=n<=capacity for n in slots)
         or any(result[1+count:6])):
-        raise IOError("Unrecognized onboard slot list.")
+        raise p.ReportError("05/81 slot list disagrees with capacity or count")
     return slots
 
 def inspect(d):

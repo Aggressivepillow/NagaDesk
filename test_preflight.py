@@ -145,3 +145,47 @@ class SimulatedDock(unittest.TestCase):
         with p.connect() as d: self.assertEqual(p.read_plate(d,12),self.keys)
         self.assertTrue(games.switch("home",False))
         with p.connect() as d: self.assertEqual(p.read_plate(d,12),[("None","A")]*12)
+
+
+class DockReportDetails(unittest.TestCase):
+    def setUp(self):
+        self.device=simulator.Demo()
+        self.enterContext(patch.object(p,"demo",self.device))
+
+    def tearDown(self):
+        self.assertEqual(self.device.writes,0)
+
+    def test_three_unknowns_remain_independent(self):
+        original=self.device.process
+        def reply(c,op,args,tx):
+            if (c,op)==(7,132): return bytes([0,2])
+            if (c,op)==(5,128): return bytes([0])
+            if (c,op)==(2,140) and args[1]==66: return bytes(8)
+            return original(c,op,args,tx)
+        with patch.object(self.device,"process",reply):
+            result=p.diagnostics(12)
+        for detail in ("07/84 unknown charge flag 0x02","05/8A capacity 5, 05/80 count 0",
+                       "Button 3 • 02/8C payload 8/10 bytes","PASS   Wheel","PASS   Automatic"):
+            self.assertIn(detail,result)
+        self.assertNotIn("All requested reads passed",result)
+
+    def test_hid_error_redaction(self):
+        original=self.device.process
+        def reply(c,op,args,tx):
+            if (c,op)==(2,140): raise OSError("PRIVATE USB path")
+            return original(c,op,args,tx)
+        with patch.object(self.device,"process",reply):
+            result=p.diagnostics(6)
+        self.assertIn("Button 1 • 02/8C HID request failed",result)
+        self.assertNotIn("PRIVATE",result)
+
+    def test_rejected_report(self):
+        original=simulator.Endpoint.get_feature_report
+        def reply(endpoint,*args):
+            frame=bytearray(original(endpoint,*args))
+            if frame[7:9]==bytes([7,132]): frame[1]=5
+            return frame
+        with patch.object(simulator.Endpoint,"get_feature_report",reply):
+            result=p.diagnostics(12)
+        self.assertIn("07/84 returned status 05",result)
+        self.assertIn("PASS   12-button bank",result)
