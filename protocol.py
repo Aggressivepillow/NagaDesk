@@ -416,10 +416,10 @@ def scan_plate(d,size,*,observations=None,targets=None):
     return keys,note
 
 
-def plate_status(size,targets=None):
+def plate_status(size,targets=None,*,connection=None):
     """Optionally compare decoded, validated keys for the local tester only."""
     results={}
-    with connect() as d:
+    with (connection if connection is not None else connect()) as d:
         try:
             scan_plate(d,size,observations=results,targets=targets)
         except ReportError:
@@ -433,7 +433,7 @@ def diagnostics(size):
     from datetime import datetime
     if size not in (6,12):
         raise ValueError("Select the 6 or 12 button plate.")
-    lines=[("SIMULATION • " if demo else "")+"NagaDesk 0.25   •   Read-only check",
+    lines=[("SIMULATION • " if demo else "")+"NagaDesk 0.26   •   Read-only check",
            datetime.now().astimezone().isoformat(timespec="seconds")]
     issues=[]
 

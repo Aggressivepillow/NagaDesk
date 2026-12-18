@@ -94,8 +94,7 @@ def render(win,pairs,accept):
 
 
 def expected(index):
-    if 1<=index<=9: return str(index)
-    if index==12: return "="
+    if 1<=index<=12: return "1234567890-="[index-1]
     return None
 
 
@@ -143,7 +142,23 @@ class ButtonTest:
         return "Match" if value==expected(index) else "Check"
 
 
-def tester(win,count,demo,rescan):
+def wired_status(count,targets):
+    import calibration, mouse_options, protocol
+    from contextlib import nullcontext
+    rows=protocol.backend().enumerate(0x1532,0x00a7)
+    keyboard=any(r.get("usage_page")==1 and r.get("usage")==6 for r in rows)
+    info="USB keyboard interface "+("listed" if keyboard else "not listed")
+    with calibration.wired_mouse() as device:
+        try:
+            slot=mouse_options.query(device,5,132,6)[0]
+        except IOError:
+            slot=0
+        info+="  •  Active slot "+(str(slot) if 1<=slot<=5 else "unknown")
+        results=protocol.plate_status(count,targets,connection=nullcontext(device))
+    return {**results,"info":info}
+
+
+def tester(win,count,demo,rescan,*,wired=False):
     windows=win.tk.call("tk","windowingsystem")=="win32"
     model=ButtonTest(count)
     prompt=ttk.Label(win,font=("Segoe UI",14,"bold"),foreground=theme.LILAC)
@@ -151,11 +166,12 @@ def tester(win,count,demo,rescan):
     ttk.Label(win,text="Tap and release each thumb button in order. Use Skip if nothing appears.").pack(anchor="w")
     ttk.Label(win,text="Only this window listens. Keyboard input also counts. No keys are saved.",
               foreground=theme.MUTED).pack(anchor="w",pady=(0,10))
-    ttk.Label(win,text="Dock read shows the current binding. Diff means it differs from Expected.",foreground=theme.MUTED).pack(anchor="w")
+    info=ttk.Label(win,text="Reading wired mouse…" if wired else "Dock read shows the current binding. Diff means it differs from Expected.",foreground=theme.MUTED,wraplength=570)
+    info.pack(anchor="w")
     grid=ttk.Frame(win)
     grid.pack(fill="x")
     rows=[]
-    for col,(title,width) in enumerate(zip(("Button","Expected","Windows","Result","Demo dock" if demo else "Dock read"),(8,11,23,10,24))):
+    for col,(title,width) in enumerate(zip(("Button","Expected","Windows","Result","USB read" if wired else "Demo dock" if demo else "Dock read"),(8,11,23,10,24))):
         ttk.Label(grid,text=title,width=width,foreground=theme.LILAC).grid(row=0,column=col,sticky="ew")
     for i in range(1,count+1):
         cells=[]
@@ -174,7 +190,7 @@ def tester(win,count,demo,rescan):
         if complete and not was_complete:
             for cells in rows: cells[4].configure(text="Rechecking…")
             rescan()
-        prompt.configure(text=f"Press button {n+1} of {count}" if n<count else "Complete • review Windows output and dock reads")
+        prompt.configure(text=f"Press button {n+1} of {count}" if n<count else "Complete • review Windows output and device reads")
         for i,cells in enumerate(rows,1):
             for cell in cells: cell.configure(bg=theme.TINT if i==n+1 else theme.PANEL if i%2 else theme.BG)
             cells[2].configure(text=model.values[i-1] if i<=n else "—")
@@ -197,6 +213,7 @@ def tester(win,count,demo,rescan):
         return "break"
 
     def update(results):
+        if wired: info.configure(text=results.get("info","Wired mouse unavailable"))
         for i,cells in enumerate(rows,1):
             cells[4].configure(text=results.get(i,"Unavailable"))
 

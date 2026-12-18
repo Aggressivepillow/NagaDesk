@@ -13,7 +13,7 @@ call Build-Windows.cmd installer
 if errorlevel 1 exit /b 1
 "%COMPILER%" NagaDesk.iss
 if errorlevel 1 goto failed
-echo Created installer\NagaDesk-Setup-0.25.exe
+echo Created installer\NagaDesk-Setup-0.26.exe
 pause
 exit /b 0
 :failed

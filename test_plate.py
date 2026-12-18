@@ -60,7 +60,7 @@ class OutputTest(unittest.TestCase):
             model.press(key,0)
             model.release()
         self.assertEqual(len(model.values),12)
-        self.assertEqual([model.verdict(i) for i in range(1,13)],["Match"]*9+["Observed"]*2+["Match"])
+        self.assertEqual([model.verdict(i) for i in range(1,13)],["Match"]*12)
 
     def test_wrong_keys(self):
         from plate_editor import ButtonTest
@@ -93,3 +93,26 @@ class OutputTest(unittest.TestCase):
         from plate_editor import output_label
         self.assertEqual(output_label("2",8,keycode=0x62),"Pad 2")
         self.assertEqual(output_label("2",8,keycode=0x32),"2")
+
+class DirectUSB(unittest.TestCase):
+    def test_wired_scan(self):
+        from contextlib import nullcontext
+        import plate_editor
+        device=object()
+        def answer(d,g,o,a):
+            self.assertIs(d,device)
+            if (g,o)==(5,132): return bytes([1])+bytes(5)
+            self.assertEqual((g,o),(2,140))
+            return a[:3]+bytes([2,2,0,30+a[1]-64,0,0,0]) if a[1]<74 else a[:3]+bytes([2,2,0,45+a[1]-74,0,0,0])
+        with patch("protocol.connect",side_effect=AssertionError),patch("protocol.backend") as backend,patch("calibration.wired_mouse",return_value=nullcontext(device)),patch("protocol.command",side_effect=answer):
+            backend.return_value.enumerate.return_value=[dict(usage_page=1,usage=6)]
+            status=plate_editor.wired_status(12,{i:plate_editor.expected(i) for i in range(1,13)})
+        self.assertIn("listed",status["info"])
+        self.assertIn("slot 1",status["info"])
+        self.assertEqual([status[i] for i in range(1,13)],["OK • "+k for k in "1234567890-="])
+
+    def test_no_fallback(self):
+        import plate_editor
+        with patch("protocol.connect",side_effect=AssertionError),patch("protocol.backend") as backend:
+            backend.return_value.enumerate.return_value=[]
+            with self.assertRaisesRegex(IOError,"data cable"): plate_editor.wired_status(12,{})

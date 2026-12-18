@@ -191,3 +191,49 @@ class CountedProbe(TestCase):
             self.assertNotIn("replies",c.curve_probe(None,image))
         self.assertIsNone(c.curve_counts(image[:100]+b'\xff'+image[101:]))
         self.assertNotIn("Estimated",c.describe_curves((2,2,2),[bytes(80)]*3))
+
+class GuidedCurves(TestCase):
+    def sample(self,steps=30,peak=.1199):
+        def answer(d,g,op,args):
+            raw=CountedProbe().answer(d,g,op,args)
+            if op!=132 or not args[6] or args[2]==3: return raw
+            return (args[:7]+b"".join(c.struct.pack("<ff",360*i/(steps*47),peak)
+                    for i in range(args[4],args[4]+args[6]))).ljust(80,b"\0")
+        with patch("calibration.wired_mouse",return_value=nullcontext(None)),patch("restore.serial",return_value="serial"),patch("protocol.command",side_effect=answer):
+            return c.capture(None,"USB",diagnostic=True,guided=True)
+
+    def test_guided_round_trip(self):
+        with tempfile.TemporaryDirectory() as folder:
+            original=self.sample()
+            ref=self.sample(24,.04)
+            for entry in (original,ref,self.sample(24,.16),ref,self.sample(48,.04),ref,original):
+                session=c.Session(folder)
+                session.add(entry,"USB")
+            session=c.Session(folder)
+            self.assertEqual(len(session.samples),7)
+            self.assertIn("original curves match",c.summary(session.samples))
+            path=Path(folder)/"output.json"
+            session.export(path)
+            data=json.loads(path.read_text())
+            self.assertNotIn(session.identity,path.read_text())
+            self.assertTrue(data["analysis"]["both_peaks_increased"])
+            self.assertTrue(data["analysis"]["steps_doubled"])
+            self.assertEqual(data["analysis"]["measurements"][0]["steps_per_turn"],30)
+            session.undo()
+            session.add(self.sample(30,.08),"USB")
+            self.assertFalse(c.analysis(session.samples)["original_curves_match"])
+
+    def test_wrong_target_and_no_change(self):
+        with tempfile.TemporaryDirectory() as folder:
+            session=c.Session(folder)
+            session.add(self.sample(),"USB")
+            with self.assertRaisesRegex(ValueError,"Expected 24"): session.add(self.sample(),"USB")
+            session.add(self.sample(24,.04),"USB")
+            with self.assertRaisesRegex(ValueError,"unchanged"): session.add(self.sample(24,.04),"USB")
+            self.assertEqual(len(c.Session(folder).samples),2)
+
+    def test_incomplete_or_bad_points(self):
+        token,sample=self.sample()
+        with self.assertRaises(ValueError): c.measured(dict(sample,points=sample["points"][:-1]))
+        sample["points"][0]=bytes(80).hex()
+        with self.assertRaises(ValueError): c.measured(sample)

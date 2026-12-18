@@ -1,4 +1,4 @@
-NagaDesk 0.25 | Unofficial Windows hardware preview
+NagaDesk 0.26 | Unofficial Windows hardware preview
 Target: one Mouse Dock Pro (1532:00A4) paired to one Naga V2 Pro.
 No Synapse dependency. No cloud account. No pairing or firmware changes.
 Windows interface checked with simulated data. Physical hardware is unverified.
@@ -38,7 +38,16 @@ Setup and collects the ZIP, setup program and SHA-256 sums as artifacts.
 The workflow does not publish a release. Runner usage may be billable.
 See the Actions tab for the status of any submitted builds.
 
-GUIDED WHEEL CALIBRATION  /  VERSION 0.25
+DIRECT USB BUTTON TEST
+Connect the mouse with a data cable. Select the correct plate and click
+Test USB keys beside Keep top-row 2. Check the USB read column, active
+slot and whether Windows lists a USB keyboard interface. The interface
+listing alone cannot prove a key event arrived. Only the focused window
+listens. Tap each thumb button in order and click Skip for a missing key.
+The keyboard also counts. Do not type while testing. No assignments change.
+Test buttons still checks the dock. Apply bindings still targets the dock.
+
+GUIDED WHEEL CALIBRATION  /  VERSION 0.26
 This is a read-only measurement tool for Custom wheel settings. It cannot
 write custom tension, steps or curves. Only Synapse changes them during
 this procedure. Use one paired Naga V2 Pro with the Mouse Dock Pro.
@@ -49,30 +58,18 @@ this procedure. Use one paired Naga V2 Pro with the Mouse Dock Pro.
 2. Start this version. Check dock should show device matching available.
    Stop game profiles and reconnect restore. Choose Calibrate wheel.
    While this panel stays open, automatic battery polling pauses.
-   If only some blocks contain data and a required section is empty,
-   two identical reads are saved as a separate diagnostic. Find
-   NagaDesk-wheel-USB-diagnostic.json or NagaDesk-wheel-Dock-diagnostic.json
-   in Profile folder. Each connection keeps its latest diagnostic only.
-   For a partial USB read with a supported Custom header, the app also
-   requests up, down and speed points in groups of up to eight. It compares
-   two sets of replies before saving the points. The preview shows the
-   results or the first read error. Point counts are not steps per turn.
-   Any estimate uses the angular width of the two matching notches.
-   This experimental read is based on the curve format described in
-   https://github.com/openrazer/openrazer/pull/2956
-   For other partial reads the preview shows nonzero values in hex at decimal offsets within each
-   block. These bytes do not prove which settings they represent. No
-   calibration step advances. Leave Synapse settings unchanged.
-
-3. With Original highlighted, click Capture via dock. For an empty
-   response, connect one Naga V2 Pro directly to the PC with a USB data
-   cable, let Windows detect it, then click Capture via USB. The USB
-   option is read-only and limited to calibration. It cannot fall back
-   to the dock. The first accepted sample locks in the connection for
-   this series. Use that same connection for all seven captures.
-   Capture Original before making any changes. If this fails do not
-   change Synapse settings. Check that Synapse is closed, wake the mouse
-   and retry once. Record the exact error if the dock rejects the read.
+3. With Original highlighted, connect the mouse via a data cable.
+   Click Capture via USB. NagaDesk requests all up, down and speed
+   points twice and checks the replies and the mouse identity. This uses
+   the curve format described in https://github.com/openrazer/openrazer/pull/2956
+   The angular width determines steps per turn. Peak strength is a raw
+   measurement and has no confirmed mapping to the Synapse tension slider.
+   Wait for Original saved. Export the report before changing settings.
+   A partial diagnostic cannot advance the session. If capture fails,
+   leave settings unchanged and check the error. The latest partial
+   diagnostic is in the Profile folder as NagaDesk-wheel-USB-diagnostic.json.
+   Keep using USB for all seven samples. Legacy dock captures use the
+   original seven-block format and cannot be mixed with counted samples.
 4. For each pair below, open Synapse, select Naga V2 Pro, Scrolling,
    Customize. Set tension and steps per revolution. Do not drag graph
    points. Save and exit Synapse fully. Wait a few seconds. Click Capture
@@ -87,7 +84,7 @@ this procedure. Use one paired Naga V2 Pro with the Mouse Dock Pro.
 
 5. Use your notes in Synapse to restore the original configuration and
    active mode. Save and exit Synapse. Capture Restored. The app checks
-   the seven Custom blocks only. Check the mode and physical feel too.
+   the three measured USB curves or the seven legacy blocks. Check the mode and physical feel too.
 6. Export report to NagaDesk-wheel-report.json. Review it before sharing.
    The report contains the requested settings, custom wheel bytes and
    differences. It excludes the device fingerprint, serial, keyboard
@@ -95,7 +92,7 @@ this procedure. Use one paired Naga V2 Pro with the Mouse Dock Pro.
    An unchanged or inconclusive report is still useful. Byte differences
    do not establish a safe transfer function for writing hardware.
 
-Each sample requires identical 560-byte images read twice. Progress and
+Each sample requires matching reads. Progress and
 a hash of the device serial stay in wheel-progress.json in Profile folder.
 Undo removes the most recent sample. Reset removes this progress file.
 Neither action changes the mouse. If you pause, restore your settings.
@@ -290,7 +287,7 @@ OPTIONAL WINDOWS BUILD
 For a standalone setup program install Python 3.12 x64 and Inno Setup 6
 on a Windows build PC. Run Build-Installer.cmd. It runs Build-Windows.cmd
 first and then compiles NagaDesk.iss. On success the output is
-installer\NagaDesk-Setup-0.25.exe. This per-user installer includes the
+installer\NagaDesk-Setup-0.26.exe. This per-user installer includes the
 Python runtime. Exit NagaDesk before updating. The installer is unsigned.
 
 Build-Windows.cmd uses the Python 3.12 launcher to install build dependencies

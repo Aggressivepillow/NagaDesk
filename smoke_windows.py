@@ -45,7 +45,7 @@ def run():
                 app.root.tk.call("after",180,"set","captureDone",1)
                 app.root.tk.call("vwait","captureDone")
                 app.root.update()
-                capture.assert_called_once_with(None,"USB",diagnostic=True)
+                capture.assert_called_once_with(None,"USB",diagnostic=True,guided=True)
             assert (app.folder/"NagaDesk-wheel-USB-diagnostic.json").exists()
             assert not (app.folder/"wheel-progress.json").exists()
             assert any(w.winfo_class()=="Label" and "B2 " in w.cget("text") and w.winfo_ismapped()
@@ -53,6 +53,18 @@ def run():
             print("Partial USB wheel diagnostic displayed without advancing calibration.")
             window.tk.call(window.protocol("WM_DELETE_WINDOW"))
             assert not app.calibrating
+            with patch.object(app.plate_editor,"wired_status",return_value={"info":"USB keyboard interface listed",1:"OK • 1"}) as read:
+                app.test_buttons(wired=True)
+                app.pool.submit(lambda:None).result(timeout=5)
+                app.root.tk.call("after",180,"set","usbDone",1)
+                app.root.tk.call("vwait","usbDone")
+                app.root.update()
+                test=app.root.grab_current()
+                assert read.call_count==1
+                assert any(w.winfo_class()=="TLabel" and w.cget("text")=="USB keyboard interface listed"
+                           for w in test.winfo_children())
+                test.destroy()
+            print("USB button tester displayed a simulated wired result.")
             assert len(app.rows)==12
             app.root.update()
             print("Main window pixels",app.root.winfo_width(),app.root.winfo_height())

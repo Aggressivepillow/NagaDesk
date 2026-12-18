@@ -30,7 +30,7 @@ if os.name=="nt" and __name__=="__main__" and not CHECK:
 
 
 root=tk.Tk()
-root.title(("DEMO • " if DEMO else "")+"NagaDesk   /   0.25   /   Hardware preview")
+root.title(("DEMO • " if DEMO else "")+"NagaDesk   /   0.26   /   Hardware preview")
 bg,ink,accent=theme.BG,theme.TEXT,theme.LILAC
 style=theme.setup(root)
 pool=ThreadPoolExecutor(1)
@@ -128,6 +128,7 @@ label(f,"%")
 two=restore.ButtonTwo(folder)
 button(f,"Check button 2",lambda:check_two())
 two_toggle=button(f,"",lambda:toggle_two())
+if not DEMO: button(f,"Test USB keys",lambda:test_buttons(wired=True))
 def update_two():
     state=("Paused" if two.paused else "On") if two.token else "Off"
     two_toggle.configure(text="Keep top-row 2 • "+state)
@@ -691,12 +692,12 @@ def history_window():
         report("Saved battery history • "+path)
     ttk.Button(win,text="Export CSV",command=export).pack(pady=6)
 
-def test_buttons():
+def test_buttons(wired=False):
     global busy
     if busy or games or recovery.target or calibrating:
         return report("Finish other operations and stop automatic profiles or restore before testing.")
     count=int(plate.get())
-    win=panel("Thumb button test")
+    win=panel("Wired USB • Thumb button test" if wired else "Thumb button test")
     again=False
     def scan():
         nonlocal again
@@ -705,8 +706,9 @@ def test_buttons():
             again=True
             return
         busy=True
-        submit(lambda:p.plate_status(count,targets),done,lambda error:done({}))
-    update=plate_editor.tester(win,count,DEMO,scan)
+        reader=plate_editor.wired_status if wired else p.plate_status
+        submit(lambda:reader(count,targets),done,lambda error:done({"info":error}))
+    update=plate_editor.tester(win,count,DEMO,scan,wired=wired)
     def done(results):
         nonlocal again
         finish("Button test • saved profiles and bindings unchanged.")
@@ -798,7 +800,7 @@ def calibration_window():
                 session.add(value,source)
                 refresh()
             except (ValueError,OSError) as err: failed(err)
-        submit(lambda:calibration.capture(session.identity,source,diagnostic=True),done,failed)
+        submit(lambda:calibration.capture(session.identity,source,diagnostic=True,guided=True),done,failed)
     def rewind(reset=False):
         if busy or not session.samples: return
         if not messagebox.askyesno("Calibration","Remove all local samples? Export first to keep a copy." if reset else "Remove the last sample and repeat that step?",parent=win): return

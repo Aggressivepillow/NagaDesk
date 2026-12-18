@@ -97,9 +97,8 @@ def exercise(phase):
                 tester=root.grab_current()
                 require(isinstance(tester,tk.Toplevel),"Missing button tester")
                 labels=[w for w in descendants(tester) if isinstance(w,tk.Label)]
-                require(all(any(w["text"]=="OK • "+k for w in labels) for k in "123456789="),
+                require(all(any(w["text"]=="OK • "+k for w in labels) for k in "1234567890-="),
                         "Expected dock bindings missing")
-                require(sum(w["text"] in ("Read 0","Read -") for w in labels)==2,"Missing observed bindings")
                 click("Skip")
                 require(any(w["text"]=="Skipped" for w in labels),"Skip failed")
                 click("Undo")
