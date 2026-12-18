@@ -30,7 +30,7 @@ if os.name=="nt" and __name__=="__main__" and not CHECK:
 
 
 root=tk.Tk()
-root.title(("DEMO • " if DEMO else "")+"NagaDesk   /   0.14   /   Hardware preview")
+root.title(("DEMO • " if DEMO else "")+"NagaDesk   /   0.15   /   Hardware preview")
 bg,ink,accent=theme.BG,theme.TEXT,theme.LILAC
 style=theme.setup(root)
 pool=ThreadPoolExecutor(1)
@@ -119,6 +119,7 @@ button(f,"Save profile",lambda:save())
 label(f,"Plate",10,theme.MUTED)
 plate=select(f,[12,6],4)
 button(f,"Button map",lambda:button_map())
+button(f,"Test buttons",lambda:test_buttons())
 f=line()
 label(f,"Low battery alert",10,theme.MUTED)
 threshold=select(f,range(5,55,5),4)
@@ -479,6 +480,20 @@ def history_window():
         win.destroy()
         report("Saved battery history • "+path)
     ttk.Button(win,text="Export CSV",command=export).pack(pady=6)
+
+def test_buttons():
+    global busy
+    if busy or games or recovery.target or calibrating:
+        return report("Finish other operations and stop automatic profiles or restore before testing.")
+    count=int(plate.get())
+    win=panel("Thumb button test")
+    update=plate_editor.tester(win,count,DEMO)
+    busy=True
+    def done(results):
+        finish("Button test • saved profiles and bindings unchanged.")
+        if win.winfo_exists(): update(results)
+    submit(lambda:p.plate_status(count),done,lambda error:done({}))
+
 
 def button_map():
     if busy: return

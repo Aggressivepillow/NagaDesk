@@ -293,3 +293,9 @@ class CompactDockReplies(unittest.TestCase):
         self.assertEqual(keys,[("None",k) for k in "123456"])
         self.assertIn("retry matched on 4",note)
         self.assertEqual(self.reads.count(83),3)
+
+    def test_status_does_not_export_bindings(self):
+        self.stale={68:3,69:1}
+        self.inject_unrelated_replies({73:3})
+        status=p.plate_status(12)
+        self.assertEqual(status,{i:{5:"Echo mismatch",6:"Retry OK",10:"ID mismatch"}.get(i,"OK") for i in range(1,13)})

@@ -1,11 +1,11 @@
 [Setup]
 AppName=NagaDesk
-AppVersion=0.14
+AppVersion=0.15
 AppId=NagaDesk.Windows
 DefaultDirName={localappdata}\Programs\NagaDesk
 PrivilegesRequired=lowest
 OutputDir=installer
-OutputBaseFilename=NagaDesk-Setup-0.14
+OutputBaseFilename=NagaDesk-Setup-0.15
 UninstallDisplayIcon={app}\NagaDesk.exe
 Compression=lzma2
 SolidCompression=yes

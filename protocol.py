@@ -213,7 +213,7 @@ def read_plate(d,size,slot=0,*,reader=None):
             result.append(("None","Keep"))
     return result
 
-def scan_plate(d,size):
+def scan_plate(d,size,*,observations=None):
     """Read-only UI scan. A partial result must never populate the editor."""
     recovered=[]
     failures=[]
@@ -229,10 +229,14 @@ def scan_plate(d,size):
             except (ReplyIDError,KeyEchoError) as error:
                 if attempt<2:
                     continue
+                if observations is not None:
+                    observations[index]=("ID mismatch" if isinstance(error,ReplyIDError) else "Echo mismatch")
                 failures.append((index,str(error)))
             except ReportError as error:
+                if observations is not None: observations[index]="Read error"
                 failures.append((index,str(error)))
             else:
+                if observations is not None: observations[index]="Retry OK" if attempt else "OK"
                 if attempt:
                     recovered.append(str(index))
                 return data
@@ -248,13 +252,24 @@ def scan_plate(d,size):
     return keys,note
 
 
+def plate_status(size):
+    """Report only whether each button read validated. Never return key data."""
+    results={}
+    with connect() as d:
+        try:
+            scan_plate(d,size,observations=results)
+        except ReportError:
+            if len(results)!=size: raise
+    return results
+
+
 def diagnostics(size):
     """Independent read probes. Never include raw USB errors, paths or key values."""
     import performance, mouse_options, restore
     from datetime import datetime
     if size not in (6,12):
         raise ValueError("Select the 6 or 12 button plate.")
-    lines=[("SIMULATION • " if demo else "")+"NagaDesk 0.14   •   Read-only check",
+    lines=[("SIMULATION • " if demo else "")+"NagaDesk 0.15   •   Read-only check",
            datetime.now().astimezone().isoformat(timespec="seconds")]
     issues=[]
 

@@ -50,3 +50,23 @@ class Polling(unittest.TestCase):
         with patch("protocol.command",side_effect=[bytes([2]),b"",bytes([8]),b"",bytes([2])]) as cmd:
             with self.assertRaisesRegex(IOError,"restored and verified"): performance.maximum_only(None)
             self.assertEqual(cmd.call_args_list[3].args,(None,0,5,bytes([2])))
+
+class OutputTest(unittest.TestCase):
+    def test_expected(self):
+        from plate_editor import ButtonTest
+        model=ButtonTest(12)
+        for key in [*"1234567890","minus","equal"]:
+            model.press(key,0)
+            model.press(key,0)
+            model.release()
+        self.assertEqual(len(model.values),12)
+        self.assertEqual([model.verdict(i) for i in range(1,13)],["Match"]*9+["Observed"]*2+["Match"])
+
+    def test_wrong_keys(self):
+        from plate_editor import ButtonTest
+        model=ButtonTest(6)
+        for key,state in [("KP_1",0),("Control_L",0),("2",4),("x",0)]:
+            model.press(key,state)
+            model.release()
+        self.assertEqual(model.values,["Keypad","Modified","Other"])
+        self.assertEqual(model.verdict(1),"Check")

@@ -91,3 +91,103 @@ def render(win,pairs,accept):
     for text,action in [("Undo",undo),("Cancel",win.destroy),("Use in editor",use)]:
         ttk.Button(actions,text=text,command=action).pack(side="left",padx=4)
     select(0)
+
+
+def expected(index):
+    if 1<=index<=9: return str(index)
+    if index==12: return "="
+    return None
+
+
+def output_label(keysym,state):
+    # Only classify the few keys relevant to this test. Never retain arbitrary text.
+    if keysym in ("Shift_L","Shift_R","Control_L","Control_R","Alt_L","Alt_R"):
+        return None
+    if state & (1|4|8|0x20000): return "Modified"
+    if keysym.startswith("KP_"): return "Keypad"
+    if keysym in tuple("0123456789"): return keysym
+    return {"equal":"=","minus":"-"}.get(keysym,"Other")
+
+
+class ButtonTest:
+    def __init__(self,count):
+        self.count=count
+        self.values=[]
+        self.held=False
+
+    def press(self,keysym,state):
+        value=output_label(keysym,state)
+        if self.held or value is None or len(self.values)>=self.count: return
+        self.held=True
+        self.values.append(value)
+
+    def release(self):
+        self.held=False
+
+    def verdict(self,index):
+        if index>len(self.values): return "—"
+        value=self.values[index-1]
+        if value=="Skipped": return "Skipped"
+        if expected(index) is None: return "Observed"
+        return "Match" if value==expected(index) else "Check"
+
+
+def tester(win,count,demo):
+    model=ButtonTest(count)
+    prompt=ttk.Label(win,font=("Segoe UI",14,"bold"),foreground=theme.LILAC)
+    prompt.pack(anchor="w")
+    ttk.Label(win,text="Tap and release each thumb button in order. Use Skip if nothing appears.").pack(anchor="w")
+    ttk.Label(win,text="Only this window listens. Keyboard input also counts. No keys are saved.",
+              foreground=theme.MUTED).pack(anchor="w",pady=(0,10))
+    grid=ttk.Frame(win)
+    grid.pack(fill="x")
+    rows=[]
+    for col,(title,width) in enumerate(zip(("Button","Expected","Windows","Result","Demo dock" if demo else "Dock read"),(9,14,13,12,16))):
+        ttk.Label(grid,text=title,width=width,foreground=theme.LILAC).grid(row=0,column=col,sticky="ew")
+    for i in range(1,count+1):
+        cells=[]
+        for col,value in enumerate((str(i),expected(i) or "Any","—","—","Reading…")):
+            cell=tk.Label(grid,text=value,anchor="w",fg=theme.TEXT,pady=3)
+            cell.grid(row=i,column=col,sticky="ew")
+            cells.append(cell)
+        rows.append(cells)
+
+    def refresh():
+        n=len(model.values)
+        prompt.configure(text=f"Press button {n+1} of {count}" if n<count else "Complete • review Windows output and dock reads")
+        for i,cells in enumerate(rows,1):
+            for cell in cells: cell.configure(bg=theme.TINT if i==n+1 else theme.PANEL if i%2 else theme.BG)
+            cells[2].configure(text=model.values[i-1] if i<=n else "—")
+            cells[3].configure(text=model.verdict(i),fg=theme.LILAC if model.verdict(i)=="Match" else theme.TEXT)
+
+    def edit(action):
+        model.release()
+        if action=="Undo" and model.values: model.values.pop()
+        if action=="Restart": model.values.clear()
+        if action=="Skip" and len(model.values)<count: model.values.append("Skipped")
+        win.focus_set()
+        refresh()
+
+    def press(event):
+        if event.keysym=="Escape":
+            win.destroy()
+        else:
+            model.press(event.keysym,event.state)
+            refresh()
+        return "break"
+
+    def update(results):
+        for i,cells in enumerate(rows,1):
+            cells[4].configure(text=results.get(i,"Unavailable"))
+
+    bar=ttk.Frame(win)
+    bar.pack(pady=(12,0))
+    for action in ("Skip","Undo","Restart"):
+        ttk.Button(bar,text=action,command=lambda a=action:edit(a)).pack(side="left",padx=3)
+    ttk.Button(bar,text="Close",command=win.destroy).pack(side="left",padx=3)
+    win.bind("<KeyPress>",press)
+    win.bind("<KeyRelease>",lambda e:model.release())
+    win.bind("<FocusOut>",lambda e:model.release())
+    win.after_idle(win.focus_set)
+    refresh()
+    return update

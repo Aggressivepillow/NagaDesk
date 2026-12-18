@@ -23,7 +23,7 @@ def install():
     src=Path(__file__).resolve().parent
     base=Path(os.environ["LOCALAPPDATA"])/"Programs"/"NagaDesk-Source"
     base.mkdir(parents=True,exist_ok=True)
-    dest=base/("0.14-"+uuid.uuid4().hex[:8])
+    dest=base/("0.15-"+uuid.uuid4().hex[:8])
     dest.mkdir()
     for filename in FILES:
         shutil.copyfile(src/filename,dest/filename)

@@ -23,3 +23,7 @@ Run `python demo_checks.py` with Python 3.12 and Tk on a desktop, or use Self-Te
 ### Read-only hardware check
 
 Exit Synapse and other mouse utilities, wake the mouse and open NagaDesk. Choose the installed 6- or 12-button plate and click **Check dock**. Open **Profile folder** to find the latest dock-check.txt. Each PASS confirms a readable setting only. CHECK indicates a missing, unrecognized or unavailable response. Polling reports the configured rate. The report omits serial numbers, key values and USB paths. Demo reports are marked SIMULATION and saved separately.
+
+### Comparing button output
+
+Select the attached plate and choose **Test buttons**. The dock column reports whether the configuration read succeeded, independently of the keyboard output. With the window focused, tap each button in order and release it before the next. Keyboard input from other devices also counts. Click Skip for a silent button or Undo to correct the sequence. The test expects top-row digits 1–9 and equals for button 12. Buttons 10 and 11 are observational. It stores no key history on disk and never applies changes. An echo mismatch alone does not establish that HyperShift is enabled.

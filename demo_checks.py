@@ -84,6 +84,18 @@ def exercise(phase):
                     require("All requested reads passed." in report and not app.p.demo.writes,
                             "Read-only diagnostics failed")
                     print("PASS read-only dock report and on-screen results")
+                click("Test buttons")
+                tester=root.grab_current()
+                require(isinstance(tester,tk.Toplevel),"Missing button tester")
+                labels=[w for w in descendants(tester) if isinstance(w,tk.Label)]
+                require(sum(w["text"]=="OK" for w in labels)==12,"Incomplete plate scan")
+                click("Skip")
+                require(any(w["text"]=="Skipped" for w in labels),"Skip failed")
+                click("Undo")
+                require(not any(w["text"]=="Skipped" for w in labels),"Undo failed")
+                click("Close")
+                require(not app.p.demo.writes,"Tester wrote to the simulated mouse")
+                print("PASS read-only button tester, 12 dock results, skip and undo")
                 click("Fill stock digits")
                 require(bindings() == stock, "Stock key layout mismatch")
                 app.name.set("Gaming")
