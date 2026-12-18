@@ -31,6 +31,9 @@ def run():
             app.root.update()
             window=app.root.grab_current()
             assert app.calibrating and isinstance(window,tk.Toplevel)
+            controls={w.cget("text") for row in window.winfo_children() for w in row.winfo_children()
+                      if w.winfo_class()=="TButton" and w.winfo_ismapped()}
+            assert {"Capture via USB","Capture via dock"} <= controls,controls
             window.tk.call(window.protocol("WM_DELETE_WINDOW"))
             assert not app.calibrating
             assert len(app.rows)==12

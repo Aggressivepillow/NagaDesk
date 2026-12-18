@@ -30,7 +30,7 @@ if os.name=="nt" and __name__=="__main__" and not CHECK:
 
 
 root=tk.Tk()
-root.title(("DEMO • " if DEMO else "")+"NagaDesk   /   0.22   /   Hardware preview")
+root.title(("DEMO • " if DEMO else "")+"NagaDesk   /   0.23   /   Hardware preview")
 bg,ink,accent=theme.BG,theme.TEXT,theme.LILAC
 style=theme.setup(root)
 pool=ThreadPoolExecutor(1)
@@ -768,26 +768,27 @@ def calibration_window():
                            foreground=bg if i==n else ink)
         details.configure(text=calibration.instruction(n))
         result.configure(text=calibration.summary(session.samples))
-        capture_button.configure(state="normal" if n<7 else "disabled")
+        capture_button.configure(state="normal" if n<7 and session.source!="USB" else "disabled")
+        cable_button.configure(state="normal" if n<7 and session.source!="Dock" else "disabled")
         undo.configure(state="normal" if n else "disabled")
         export.configure(state="normal" if n else "disabled")
-    def take():
+    def take(source="Dock"):
         global busy
         if busy or len(session.samples)>=7: return
         busy=True
-        result.configure(text="Checking device identity and reading seven blocks twice…")
+        result.configure(text=source+" • Checking device identity and reading seven blocks twice…")
         def failed(err):
             global busy
             busy=False
-            result.configure(text="No sample saved • "+str(err))
+            result.configure(text=source+" • No sample saved • "+str(err))
         def done(value):
             global busy
             busy=False
             try:
-                session.add(value)
+                session.add(value,source)
                 refresh()
             except (ValueError,OSError) as err: failed(err)
-        submit(lambda:calibration.capture(session.identity),done,failed)
+        submit(lambda:calibration.capture(session.identity,source),done,failed)
     def rewind(reset=False):
         if busy or not session.samples: return
         if not messagebox.askyesno("Calibration","Remove all local samples? Export first to keep a copy." if reset else "Remove the last sample and repeat that step?",parent=win): return
@@ -812,7 +813,12 @@ def calibration_window():
         calibrating=False
         win.destroy()
         report("Calibration closed • polling resumes at the next interval.")
-    capture_button=button(actions,"Capture",take)
+    sources=ttk.Frame(win)
+    sources.pack(before=actions,anchor="w")
+    capture_button=button(sources,"Capture via dock",take)
+    cable_button=button(sources,"Capture via USB",lambda:take("USB"))
+    ttk.Label(win,text="USB requires a data cable directly to the mouse. Use one connection for all steps.",
+              foreground=theme.MUTED,wraplength=520).pack(before=actions,anchor="w",pady=4)
     undo=button(actions,"Undo",rewind)
     export=button(actions,"Export report",save_report)
     button(actions,"Reset",lambda:rewind(True))

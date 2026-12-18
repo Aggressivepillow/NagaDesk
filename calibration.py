@@ -3,6 +3,7 @@ import hashlib,json,os
 from pathlib import Path
 import protocol as p
 import restore
+from contextlib import contextmanager
 
 BLOCKS=((137,b'\x01'),(131,b'\x01\x06\x01'))+tuple(
     (132,bytes((1,6,group,0,offset))) for group,offset in [(1,0),(1,8),(2,0),(2,8),(3,0)])
@@ -16,20 +17,52 @@ STEPS=(
     ("restored",None,None))
 FORMAT="NagaDesk-wheel-1"
 
+@contextmanager
+def wired_mouse():
+    """Direct Naga V2 Pro only. Never fall back to the receiver."""
+    hid=p.backend()
+    rows=hid.enumerate(0x1532,0x00a7)
+    if not rows:
+        raise IOError("Wired Naga V2 Pro not detected. Connect the mouse directly with a USB data cable.")
+    if len({r.get("serial_number") for r in rows if r.get("serial_number")})>1:
+        raise IOError("Connect only one wired Naga V2 Pro.")
+    for row in rows:
+        device=hid.device()
+        try:
+            try:
+                device.open_path(row["path"])
+                if not restore.serial(device): continue
+            except (OSError,RuntimeError,KeyError):
+                continue
+            yield device
+            return
+        finally:
+            device.close()
+    raise IOError("USB mouse detected but identity unavailable. Exit Synapse and wake the mouse.")
+
+
 def read_image(d):
     chunks=[]
     for command,prefix in BLOCKS:
-        data=p.command(d,21,command,prefix.ljust(80,b'\0'))
+        try:
+            data=p.command(d,21,command,prefix.ljust(80,b'\0'))
+        except p.ReportError as err:
+            raise IOError(f"Block {len(chunks)+1} • {err}") from err
         if len(data)!=80 or not data.startswith(prefix):
             raise IOError(f"Unsupported Custom block {len(chunks)+1}. Check the dock and close Synapse.")
         chunks.append(data)
     image=b''.join(chunks)
-    if not any(image[83:160]) or not any(image[167:240]):
-        raise IOError("Empty Custom data. No sample recorded.")
+    counts=[sum(bool(b) for b in block[len(prefix):])
+            for block,(_,prefix) in zip(chunks,BLOCKS)]
+    if not counts[1] or not counts[2]:
+        missing=", ".join(str(i+1) for i in (1,2) if not counts[i])
+        raise IOError(f"Empty required block(s): {missing}. Nonzero bytes after headers (1–7): "
+                      + " / ".join(map(str,counts))+". Leave Synapse settings unchanged.")
     return image
 
-def capture(expected):
-    with p.connect() as d:
+def capture(expected,source="Dock"):
+    if source not in ("Dock","USB"): raise ValueError("Unknown wheel connection")
+    with (wired_mouse() if source=="USB" else p.connect()) as d:
         def identity():
             token=restore.serial(d)
             if not token: raise IOError("Mouse identity unavailable. No sample saved.")
@@ -74,6 +107,7 @@ class Session:
     def __init__(self,folder):
         self.file=Path(folder)/"wheel-progress.json"
         self.identity=None
+        self.source=None
         self.samples=[]
         if self.file.exists():
             obj=json.loads(self.file.read_text(encoding="utf8"))
@@ -82,35 +116,41 @@ class Session:
                 or any(len(x)!=1120 or len(bytes.fromhex(x))!=560 for x in samples)
                 or len(obj["identity"])!=64):
                 raise ValueError("Unsupported session data")
+            self.source=obj.get("source","Dock")
+            if self.source not in ("Dock","USB"): raise ValueError("Invalid wheel connection")
             self.identity=obj["identity"]
             self.samples=samples
 
-    def save(self,identity,samples):
+    def save(self,identity,samples,source):
         tmp=self.file.with_suffix(".tmp")
-        tmp.write_text(json.dumps(dict(format=FORMAT,identity=identity,samples=samples)),encoding="utf8")
+        tmp.write_text(json.dumps(dict(format=FORMAT,identity=identity,source=source,samples=samples)),encoding="utf8")
         tmp.replace(self.file)
         self.identity=identity
+        self.source=source
         self.samples=samples
 
-    def add(self,result):
+    def add(self,result,source="Dock"):
+        if source not in ("Dock","USB") or (self.source and source!=self.source):
+            raise ValueError("Continue with the original wheel connection.")
         token,data=result
         if self.identity and self.identity!=token: raise ValueError("Different device")
         if len(self.samples)>=len(STEPS) or len(data)!=560: raise ValueError("Invalid sample")
-        self.save(token,self.samples+[data.hex()])
+        self.save(token,self.samples+[data.hex()],source)
 
     def undo(self):
-        if len(self.samples)>1: self.save(self.identity,self.samples[:-1])
+        if len(self.samples)>1: self.save(self.identity,self.samples[:-1],self.source)
         elif self.samples: self.reset()
 
     def reset(self):
         self.file.unlink(missing_ok=True)
         self.identity=None
+        self.source=None
         self.samples=[]
 
     def export(self,path):
         path=Path(path)
         if path.resolve()==self.file.resolve(): raise ValueError("Choose a separate report file.")
-        report=dict(format=FORMAT,analysis=analysis(self.samples),samples=[
+        report=dict(format=FORMAT,source=self.source,analysis=analysis(self.samples),samples=[
             dict(label=label,requested_tension=t,requested_steps=s,custom_hex=x)
             for (label,t,s),x in zip(STEPS,self.samples)])
         path.write_text(json.dumps(report,indent=2),encoding="utf8")

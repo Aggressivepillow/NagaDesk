@@ -69,3 +69,51 @@ class Calibration(TestCase):
         for value in [129,137,2]:
             with patch("protocol.command",return_value=bytes([0,2,2,129,value,0,0,0,0])):
                 self.assertEqual(m.names(None,2,2),())
+
+class Wired(TestCase):
+    def test_usb_reads_only(self):
+        from unittest.mock import Mock
+        hid=Mock()
+        hid.enumerate.return_value=[dict(path=b"wired")]
+        def answer(d,group,op,args):
+            self.assertGreaterEqual(op,128)
+            if (group,op)==(0,130): return b"DEMO123".ljust(22,b"\0")
+            return reply(d,group,op,args)
+        with patch("protocol.backend",return_value=hid),patch("protocol.command",side_effect=answer) as cmd,patch("protocol.connect") as dock:
+            token,image=c.capture(None,"USB")
+        self.assertEqual(len(image),560)
+        self.assertEqual(cmd.call_count,17)
+        hid.enumerate.assert_called_once_with(0x1532,0x00a7)
+        hid.device.return_value.close.assert_called_once()
+        dock.assert_not_called()
+
+    def test_no_dock_fallback(self):
+        with patch("protocol.backend") as backend,patch("protocol.connect") as dock:
+            backend.return_value.enumerate.return_value=[]
+            with self.assertRaisesRegex(IOError,"USB data cable"): c.capture(None,"USB")
+            dock.assert_not_called()
+
+    def test_empty_detail_and_close(self):
+        with patch("protocol.backend") as backend,patch("restore.serial",return_value="DEMO123"),patch("protocol.command",side_effect=lambda d,g,o,a:a):
+            backend.return_value.enumerate.return_value=[dict(path=b"wired")]
+            with self.assertRaisesRegex(IOError,"2, 3.*0 / 0 / 0 / 0 / 0 / 0 / 0"): c.capture(None,"USB")
+            backend.return_value.device.return_value.close.assert_called_once()
+
+    def test_single_empty_block_rejected(self):
+        def partial(d,g,o,a):
+            return a if o==131 else reply(d,g,o,a)
+        with patch("protocol.command",side_effect=partial):
+            with self.assertRaisesRegex(IOError,"2.*1 / 0 / 1"): c.read_image(None)
+
+    def test_connection_lock(self):
+        with tempfile.TemporaryDirectory() as folder:
+            session=c.Session(folder)
+            data=("a"*64,b"X"*560)
+            session.add(data,"USB")
+            session=c.Session(folder)
+            self.assertEqual(session.source,"USB")
+            with self.assertRaises(ValueError): session.add(data,"Dock")
+            self.assertEqual(len(session.samples),1)
+            session.undo()
+            session.add(data,"Dock")
+            self.assertEqual(session.source,"Dock")
