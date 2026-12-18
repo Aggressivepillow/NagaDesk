@@ -156,3 +156,38 @@ class PartialCapture(TestCase):
         with patch("protocol.connect",return_value=nullcontext(None)),patch("restore.serial",return_value="ABC123"),patch("protocol.command",side_effect=reply):
             token,data=c.capture(None,diagnostic=True)
         self.assertEqual(len(data),560)
+
+class CountedProbe(TestCase):
+    def answer(self,d,g,op,args):
+        assert g==21 and op in (137,131,132)
+        if op==137: return args[:1]+b'\x28'+bytes(78)
+        if op==131:
+            return bytes.fromhex("01060101 00000000 e273c740 00000000 e273c740 003000300003").ljust(80,b'\0')
+        if not args[6]: return args
+        size=48 if args[2]<3 else 3
+        points=b''.join(c.struct.pack('<ff',15*i/(size-1),.1) for i in range(args[4],args[4]+args[6]))
+        return (args[:7]+points).ljust(80,b'\0')
+
+    def test_full_probe(self):
+        with patch("calibration.wired_mouse",return_value=nullcontext(None)),patch("restore.serial",return_value="serial"),patch("protocol.command",side_effect=self.answer) as cmd:
+            result=c.capture(None,"USB",diagnostic=True)
+        self.assertEqual(cmd.call_count,40)
+        self.assertEqual(len(result.probe["replies"]),13)
+        self.assertIn("48 / 48 / 3",result.preview())
+        self.assertIn("steps per turn  24",result.preview())
+        with tempfile.TemporaryDirectory() as folder:
+            self.assertEqual(json.loads(result.save(folder).read_text())["curve_probe"],result.probe)
+            with self.assertRaises(ValueError): c.Session(folder).add(result,"USB")
+
+    def test_empty_and_mismatch(self):
+        for response in (lambda d,g,o,a:a,lambda d,g,o,a:bytes(80)):
+            with patch("protocol.command",side_effect=response) as cmd:
+                with self.assertRaises(IOError): c.read_curves(None,(48,48,3))
+                self.assertEqual(cmd.call_count,1)
+
+    def test_unstable_and_invalid(self):
+        image=bytes(80)+self.answer(None,21,131,None)+bytes(400)
+        with patch("calibration.read_curves",side_effect=[(b"a",),(b"b",)]):
+            self.assertNotIn("replies",c.curve_probe(None,image))
+        self.assertIsNone(c.curve_counts(image[:100]+b'\xff'+image[101:]))
+        self.assertNotIn("Estimated",c.describe_curves((2,2,2),[bytes(80)]*3))

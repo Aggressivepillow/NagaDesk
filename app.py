@@ -30,7 +30,7 @@ if os.name=="nt" and __name__=="__main__" and not CHECK:
 
 
 root=tk.Tk()
-root.title(("DEMO • " if DEMO else "")+"NagaDesk   /   0.24   /   Hardware preview")
+root.title(("DEMO • " if DEMO else "")+"NagaDesk   /   0.25   /   Hardware preview")
 bg,ink,accent=theme.BG,theme.TEXT,theme.LILAC
 style=theme.setup(root)
 pool=ThreadPoolExecutor(1)
@@ -779,7 +779,7 @@ def calibration_window():
         if busy or len(session.samples)>=7: return
         busy=True
         preview.pack_forget()
-        result.configure(text=source+" • Checking device identity and reading seven blocks twice…")
+        result.configure(text=source+" • Checking device identity and reading wheel data…")
         def failed(err):
             global busy
             busy=False
@@ -791,8 +791,8 @@ def calibration_window():
                 if isinstance(value,calibration.Partial):
                     path=value.save(folder)
                     result.configure(text=f"Two matching reads • diagnostic only. Saved {path.name} in Profile folder. "
-                                          "Leave settings unchanged. Below: byte offset and hex value.")
-                    preview.configure(text=value.preview())
+                                          "Leave settings unchanged.")
+                    preview.configure(text=value.preview(),wraplength=520 if value.probe else 0)
                     preview.pack(before=sources,anchor="w",pady=3)
                     return
                 session.add(value,source)

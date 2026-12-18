@@ -1,4 +1,5 @@
 """Read-only Custom wheel analysis. Never replay a saved report."""
+import struct,math
 import hashlib,json,os
 from pathlib import Path
 import protocol as p
@@ -48,11 +49,73 @@ def counts_for(image):
             for i,(_,prefix) in enumerate(BLOCKS)]
 
 
+def curve_counts(image):
+    header=image[80:160]
+    if header[:4]!=bytes((1,6,1,1)): return None
+    sizes=struct.unpack_from(">HHH",header,20)
+    return sizes if all(2<=n<=80 for n in sizes) else None
+
+
+def read_curves(d,sizes):
+    """Experimental GET 15/84 with an explicit point count. Never send a SET."""
+    chunks=[]
+    for group,size in enumerate(sizes,1):
+        for offset in range(0,size,8):
+            count=min(8,size-offset)
+            prefix=struct.pack(">BBBHH",1,6,group,offset,count)
+            tag=f"Segment {group} at {offset}"
+            try:
+                data=p.command(d,21,132,prefix.ljust(80,b'\0'))
+            except IOError as exc:
+                raise IOError(f"{tag}: {exc}") from exc
+            if len(data)!=80 or not data.startswith(prefix):
+                raise IOError(f"{tag}: header {data[:7].hex()} did not match {prefix.hex()}")
+            if not any(data[7:7+8*count]):
+                raise IOError(f"{tag}: {count} requested, empty reply")
+            chunks.append(data)
+    return tuple(chunks)
+
+
+def describe_curves(sizes,chunks):
+    lines=["Requested points (up / down / speed)  "+" / ".join(map(str,sizes))]
+    curves=[]
+    replies=iter(chunks)
+    for name,size in zip(("Up","Down","Speed"),sizes):
+        points=[]
+        for offset in range(0,size,8):
+            data=next(replies)
+            points.extend(struct.iter_unpack("<ff",data[7:7+8*min(size-offset,8)]))
+        notch=name!="Speed"
+        valid=all(math.isfinite(x) and 0<=y<=(0.200001 if notch else 1) for x,y in points)
+        valid=valid and all(b[0]>a[0] for a,b in zip(points,points[1:]))
+        if notch: valid=valid and points[0][0]==0 and 3.75<=points[-1][0]<=45
+        if not valid:
+            lines.append(f"{name}  unexpected values, check report")
+            continue
+        curves.append(points)
+        lines.append(f"{name}  x {points[0][0]:.5g} to {points[-1][0]:.5g}  peak {max(y for x,y in points):.5g}")
+    if len(curves)==3 and curves[0][-1][0]==curves[1][-1][0]:
+        lines.append(f"Estimated steps per turn  {360/curves[0][-1][0]:.5g}")
+    return "\n".join(lines)
+
+
+def curve_probe(d,image):
+    sizes=curve_counts(image)
+    try:
+        replies=read_curves(d,sizes)
+        if replies!=read_curves(d,sizes):
+            return dict(summary="Point reads differed. No curve data saved.")
+        return dict(summary=describe_curves(sizes,replies),replies=[x.hex() for x in replies])
+    except IOError as exc:
+        return dict(summary=f"Point read failed. {exc}")
+
+
 @dataclass(frozen=True)
 class Partial:
     """A stable diagnostic only, never a calibration sample."""
     source: str
     image: bytes
+    probe: dict = None
 
     def save(self,folder):
         path=Path(folder)/f"NagaDesk-wheel-{self.source}-diagnostic.json"
@@ -62,10 +125,12 @@ class Partial:
                     blocks=[dict(number=i+1,command=f"15/{op:02X}",selector=prefix.hex(),
                                  payload_hex=self.image[i*80+len(prefix):(i+1)*80].hex())
                             for i,(op,prefix) in enumerate(BLOCKS) if counts[i]])
+        if self.probe: report["curve_probe"]=self.probe
         atomic(path,json.dumps(report,indent=2).encode("utf8"))
         return path
 
     def preview(self):
+        if self.probe: return self.probe["summary"]
         lines=[]
         for index,count in enumerate(counts_for(self.image)):
             if not count: continue
@@ -111,6 +176,11 @@ def capture(expected,source="Dock",*,diagnostic=False):
         if current!=identity() or a!=b:
             raise IOError("Readings changed. Close Synapse, wait a few seconds and retry.")
         if diagnostic and not all(counts_for(a)[1:3]):
+            if source=="USB" and curve_counts(a):
+                probe=curve_probe(d,a)
+                if current!=identity():
+                    raise IOError("Mouse changed during curve read.")
+                return Partial(source,a,probe)
             return Partial(source,a)
         return current,a
 
