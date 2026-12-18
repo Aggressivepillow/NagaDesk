@@ -1,0 +1,31 @@
+NagaDesk 0.9  |  Windows 11  |  Naga V2 Pro with Mouse Dock Pro
+
+You can leave the physical mouse alone during the first two checks.
+Extract the entire archive into a new folder. The source launchers use
+the Python 3.12 x64 Windows launcher with Tk. No administrator rights needed.
+
+1. Self-Test.cmd  |  No device access
+   Runs software tests and a Windows window-opening check with dummy data.
+   The latest test output is in %TEMP%\NagaDesk-self-test.txt.
+   This launcher does not install packages or contact the internet.
+
+2. Demo.cmd  |  Simulated mouse
+   No Synapse changes needed. No HID, tray, game tracking, startup changes
+   or calibration. Demo files stay in %LOCALAPPDATA%\NagaDesk-Demo.
+   Use the top row to simulate low charge, charging, full charge or a lost
+   connection. Normal reconnects at 72 percent. Try Button map, Save profile,
+   Backups and Check dock. Set 1000 Hz only, then read it back in Check dock.
+   The virtual hardware resets when you close the demo. Demo profiles stay.
+   Exit before opening a normal copy.
+
+3. Later, when ready for real hardware  |  Start.cmd
+   Start.cmd installs dependencies on its first launch. Exit Synapse first.
+   Wake the mouse and select the right plate. Click Check dock before Apply.
+   Confirm the battery level, configured polling rate and button bank.
+   Keep Synapse installed. Capture a copy of your existing bindings and
+   note any assignments marked Keep. No physical test is needed for steps
+   1 and 2. See README.txt for setup, hardware checks and calibration.
+
+This archive includes source and Windows build instructions. No compiled
+installer or EXE is included. A passing simulation cannot establish USB
+compatibility or the physical feel of a scroll wheel.

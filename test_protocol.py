@@ -1,0 +1,78 @@
+import unittest
+from unittest.mock import patch
+import protocol as p
+
+class Device:
+    def __init__(self):
+        self.saved={}
+        self.calls=[]
+        self.reject=False
+    def send_feature_report(self,b):
+        self.calls.append(b)
+        self.reply=bytearray(b)
+        self.reply[1]=2
+        if b[7:9]==bytes([2,12]):
+            if self.reject and b[10]==65 and b[15]==5:
+                self.reply[1]=3
+            else:
+                self.saved[b[10]]=b[9:19]
+        if b[7:9]==bytes([2,140]):
+            self.reply[9:19]=self.saved.get(b[10],bytes([0,b[10],0,2,1,0,30,0,0,0]))
+            self.reply[89]=p.reduce(p.xor,self.reply[3:89])
+        return len(b)
+    def get_feature_report(self,*args):
+        return self.reply
+
+@patch("protocol.sleep",lambda t:None)
+class Tests(unittest.TestCase):
+    def test_frame(self):
+        b=p.packet(31,7,128,[0,0])
+        self.assertEqual((len(b),b[89],b[:9]),(91,133,bytes([0,0,31,0,0,0,2,7,128])))
+    def test_corrupt(self):
+        d=Device()
+        d.get_feature_report=lambda *a:bytes(91)
+        with self.assertRaises(IOError): p.command(d,7,128,[0,0])
+    def test_plates(self):
+        for size,base in [(6,80),(12,64)]:
+            d=Device()
+            self.assertEqual(p.apply_keys(d,[("Ctrl","A")]+[("None","Keep")]*(size-1)),1)
+            self.assertEqual(d.saved,{base:bytes([0,base,0,2,2,1,4,0,0,0])})
+    def test_restore(self):
+        d=Device()
+        d.reject=True
+        with self.assertRaisesRegex(IOError,"Restore verified"):
+            p.apply_keys(d,[("None","B")]*12)
+        self.assertEqual(d.saved[64][6],30)
+    def test_lights(self):
+        for fx in p.MODES:
+            d=Device()
+            p.lighting(d,True,fx,"#abcdef")
+            p.lighting(d,False,fx,"#abcdef")
+            self.assertEqual([b[2] for b in d.calls],[63,255,31,31])
+            self.assertEqual([b[10] for b in d.calls],[0,0,4,5])
+    def test_alerts(self):
+        self.assertIsNone(p.alert(12,"Charging",20,None))
+        self.assertEqual(p.alert(20,"On battery",20,None),"Low battery")
+        self.assertEqual(p.alert(100,"Charging",20,None),"Fully charged")
+    def test_trend(self):
+        w=p.DrainWatch()
+        for i in range(241):
+            result=w.update(i*60,90-i//60-(6 if i==240 else 0),"On battery")
+        self.assertIn("Fast drain",result)
+        self.assertIsNone(w.update(20000,10,"On battery"))
+if __name__=="__main__":
+    unittest.main()
+
+class FixedColors(unittest.TestCase):
+    def test_off(self):
+        self.assertEqual(p.solid("#000000"),("Off","#000000"))
+    def test_animated_rejected(self):
+        d=Device()
+        for fx in ["Spectrum","Breathing"]:
+            with self.assertRaises(ValueError): p.lighting(d,True,fx,"#abcdef")
+        self.assertFalse(d.calls)
+    @patch("protocol.sleep",lambda _:None)
+    def test_exact_color(self):
+        d=Device()
+        p.lighting(d,True,*p.solid("#2244FF"))
+        self.assertEqual(d.calls[-1][9:18],bytes([1,0,1,0,0,1,34,68,255]))

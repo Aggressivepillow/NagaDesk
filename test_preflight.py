@@ -1,0 +1,120 @@
+import unittest,tempfile,json,sys
+from unittest.mock import patch
+from pathlib import Path
+import profiles,simulator,protocol as p,performance,mouse_options,apply_profile,restore,automatic
+
+def sample():
+    return dict(last="A",profiles={"A":dict(keys=[["None","Keep"]]*12,lights={"Mouse":["Static","#fffabc"],"Dock":["Off","#000000"]},plate="12",threshold="20")})
+
+class Store(unittest.TestCase):
+    def setUp(self):
+        tmp=tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.path=Path(tmp.name)/"profiles.json"
+    def test_old(self):
+        data=sample()
+        data["profiles"]["A"]["lights"]["Dock"]=["Spectrum","#abc123"]
+        item=profiles.validate(data)["profiles"]["A"]
+        self.assertEqual(item["lights"]["Dock"],["Static","#abc123"])
+        self.assertEqual(item["performance"],[[],1,None])
+        self.assertIsNone(item["wheel"])
+    def test_corruption(self):
+        profiles.commit(self.path,sample())
+        profiles.commit(self.path,sample())
+        self.path.write_bytes(b"bad")
+        fresh,note=profiles.recover(self.path)
+        self.assertEqual(profiles.read(self.path),fresh)
+        self.assertIn("previous",note)
+        self.assertEqual(next(self.path.parent.glob("profiles.damaged*")).read_bytes(),b"bad")
+    def test_no_previous(self):
+        self.path.write_bytes(b"[]")
+        self.assertFalse(profiles.recover(self.path)[0]["profiles"])
+    def test_merge(self):
+        a=profiles.merge(sample(),sample())
+        b=profiles.merge(a,sample())
+        self.assertEqual(len(b["profiles"]),3)
+        self.assertEqual(b["last"],"A")
+    def test_bad(self):
+        profiles.commit(self.path,sample())
+        before=self.path.read_bytes()
+        for key,value in [("keys",[]),("plate",1),("threshold",-1),("performance",[[1],1,1000]),("lights",{}),("wheel",True),("performance",[[],1,8000])]:
+            data=sample()
+            data["profiles"]["A"][key]=value
+            with self.assertRaises(ValueError): profiles.commit(self.path,data)
+            self.assertEqual(self.path.read_bytes(),before)
+    def test_failed_replace(self):
+        profiles.commit(self.path,sample())
+        original=self.path.read_bytes()
+        with patch("pathlib.Path.replace",side_effect=OSError("locked")):
+            with self.assertRaises(OSError): profiles.commit(self.path,profiles.merge(sample(),sample()))
+        self.assertEqual(self.path.read_bytes(),original)
+    def test_large(self):
+        self.path.write_bytes(b"x"*(profiles.LIMIT+1))
+        with self.assertRaises(ValueError): profiles.read(self.path)
+
+class SimulatedDock(unittest.TestCase):
+    def setUp(self):
+        self.device=simulator.Demo()
+        for marker in (patch.object(p,"demo",self.device),patch.dict(sys.modules,{"hid":None})):
+            marker.start()
+            self.addCleanup(marker.stop)
+        self.effects={"Dock":("Static","#112233"),"Mouse":("Off","#000000")}
+        self.keys=[("Ctrl","F5")]*12
+        self.config=([400,1600],2,1000)
+    def test_diagnostic(self):
+        for size in (6,12):
+            result=p.diagnostics(size)
+            self.assertIn("SIMULATION",result)
+            self.assertIn("Available",result)
+            self.assertIn("500 Hz",result)
+            self.assertIn(f"{size} recognized",result)
+        self.assertEqual(self.device.writes,0)
+    def test_power(self):
+        self.assertEqual(p.battery(),(72,"On battery"))
+        self.device.connected=False
+        with self.assertRaises(IOError): p.battery()
+        self.device.connected=True
+        self.device.charging=True
+        self.assertEqual(p.battery(),(72,"Charging"))
+    def test_apply(self):
+        n,token=apply_profile.run(self.keys,self.config,5,self.effects,True)
+        self.assertEqual(n,12)
+        self.assertEqual(token,"DEMOMOUSE01")
+        with p.connect() as d:
+            self.assertEqual(p.read_plate(d,12),self.keys)
+            self.assertEqual(mouse_options.stages(d),(5,6))
+            self.assertIn("1000 Hz",performance.inspect(d))
+            self.assertEqual(mouse_options.load_slot(d,2,6)[0],("None","F1"))
+            self.assertEqual(self.device.lights[255,0][-3:],b"\x11\x22\x33")
+        self.assertEqual(apply_profile.run(self.keys,self.config,5,self.effects)[0],0)
+    def test_invalid_wheel(self):
+        with self.assertRaises(ValueError): apply_profile.run(self.keys,self.config,8,self.effects)
+        self.assertEqual(self.device.writes,0)
+    def test_late_failure(self):
+        old=self.device.dpi
+        with p.connect() as d: keys=p.read_plate(d,12)
+        original=p.lighting
+        def fail(d,ring,*args):
+            if ring: raise IOError("Ring failure")
+            original(d,ring,*args)
+        with patch("protocol.lighting",fail):
+            with self.assertRaisesRegex(IOError,"reverted"): apply_profile.run(self.keys,self.config,6,self.effects)
+        with p.connect() as d: self.assertEqual(keys,p.read_plate(d,12))
+        self.assertEqual((old,2,2),(self.device.dpi,self.device.rate,self.device.stage))
+    def test_reconnect(self):
+        with p.connect() as d: token=restore.serial(d)
+        self.assertEqual(restore.Restore.apply((token,self.keys)),12)
+        self.device.keys.clear()
+        self.assertEqual(restore.Restore.apply((token,self.keys)),12)
+    def test_auto(self):
+        home=sample()["profiles"]["A"]
+        game=sample()["profiles"]["A"]
+        home["keys"]=[["None","A"]]*12
+        game["keys"]=self.keys
+        games=automatic.Games({"home":home,"game":game},"home",[("C:/game.exe","game")])
+        games.arm()
+        with patch("automatic.foreground",return_value="C:/game.exe"):
+            self.assertTrue(games.switch("game"))
+        with p.connect() as d: self.assertEqual(p.read_plate(d,12),self.keys)
+        self.assertTrue(games.switch("home",False))
+        with p.connect() as d: self.assertEqual(p.read_plate(d,12),[("None","A")]*12)
