@@ -314,3 +314,17 @@ class CompactDockReplies(unittest.TestCase):
                 p.scan_plate(d,12)
             with p.connect() as d,self.assertRaises(p.KeyEchoError):
                 p.apply_keys(d,[("None","1")]*12)
+
+    def test_button_two_comparison_survives_other_failures(self):
+        self.stale={68:3}
+        self.device.keys[bytes([0,65,0])]=bytes([0,65,0,2,2,0,69,0,0,0])
+        status=p.plate_status(12,{2:"2",5:"5",12:"="})
+        self.assertEqual(status[2],"Diff • F12")
+        self.assertEqual(status[5],"Echo mismatch")
+        self.assertEqual(status[12],"OK • =")
+        self.assertNotIn("F12",p.diagnostics(12))
+
+    def test_modified_and_unknown_button_two(self):
+        for record,expected in [([2,2,1,31],"Diff • Ctrl+2"),([1,1,0,0],"Unknown binding")]:
+            self.device.keys[bytes([0,65,0])]=bytes([0,65,0,*record,0,0,0])
+            self.assertEqual(p.plate_status(12,{2:"2"})[2],expected)

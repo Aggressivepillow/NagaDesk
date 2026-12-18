@@ -30,7 +30,7 @@ if os.name=="nt" and __name__=="__main__" and not CHECK:
 
 
 root=tk.Tk()
-root.title(("DEMO • " if DEMO else "")+"NagaDesk   /   0.16   /   Hardware preview")
+root.title(("DEMO • " if DEMO else "")+"NagaDesk   /   0.17   /   Hardware preview")
 bg,ink,accent=theme.BG,theme.TEXT,theme.LILAC
 style=theme.setup(root)
 pool=ThreadPoolExecutor(1)
@@ -492,7 +492,8 @@ def test_buttons():
     def done(results):
         finish("Button test • saved profiles and bindings unchanged.")
         if win.winfo_exists(): update(results)
-    submit(lambda:p.plate_status(count),done,lambda error:done({}))
+    targets={i:plate_editor.expected(i) for i in range(1,count+1)}
+    submit(lambda:p.plate_status(count,targets),done,lambda error:done({}))
 
 
 def button_map():

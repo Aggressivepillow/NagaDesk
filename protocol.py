@@ -216,7 +216,7 @@ def read_plate(d,size,slot=0,*,reader=None):
             result.append(("None","Keep"))
     return result
 
-def scan_plate(d,size,*,observations=None):
+def scan_plate(d,size,*,observations=None,targets=None):
     """Read-only UI scan. A partial result must never populate the editor."""
     recovered=[]
     failures=[]
@@ -247,6 +247,21 @@ def scan_plate(d,size,*,observations=None):
             return bytes(10)
 
     keys=read_plate(d,size,reader=read_button)
+    if targets and observations is not None:
+        for index,(modifier,key) in enumerate(keys,1):
+            status=observations[index]
+            if status not in ("OK","Retry OK"): continue
+            target=targets.get(index)
+            if key=="Keep":
+                observations[index]="Unknown binding"
+            else:
+                binding=key if modifier=="None" else modifier+"+"+key
+                if target is None:
+                    observations[index]="Read "+binding
+                elif modifier=="None" and key==target:
+                    observations[index]=status+" • "+key
+                else:
+                    observations[index]="Diff • "+binding
     note=" • retry matched on "+", ".join(recovered) if recovered else ""
     if failures:
         failed=", ".join(str(i) for i,_ in failures)
@@ -255,12 +270,12 @@ def scan_plate(d,size,*,observations=None):
     return keys,note
 
 
-def plate_status(size):
-    """Report only whether each button read validated. Never return key data."""
+def plate_status(size,targets=None):
+    """Optionally compare decoded, validated keys for the local tester only."""
     results={}
     with connect() as d:
         try:
-            scan_plate(d,size,observations=results)
+            scan_plate(d,size,observations=results,targets=targets)
         except ReportError:
             if len(results)!=size: raise
     return results
@@ -272,7 +287,7 @@ def diagnostics(size):
     from datetime import datetime
     if size not in (6,12):
         raise ValueError("Select the 6 or 12 button plate.")
-    lines=[("SIMULATION • " if demo else "")+"NagaDesk 0.16   •   Read-only check",
+    lines=[("SIMULATION • " if demo else "")+"NagaDesk 0.17   •   Read-only check",
            datetime.now().astimezone().isoformat(timespec="seconds")]
     issues=[]
 

@@ -109,6 +109,8 @@ def output_label(keysym,state,*,windows=True):
                if state & mask]
     if keysym.startswith("KP_"):
         key="Keypad"
+    elif keysym in {f"F{i}" for i in range(1,25)}:
+        key=keysym
     elif keysym in tuple("0123456789"):
         key=keysym
     else:
@@ -147,10 +149,11 @@ def tester(win,count,demo):
     ttk.Label(win,text="Tap and release each thumb button in order. Use Skip if nothing appears.").pack(anchor="w")
     ttk.Label(win,text="Only this window listens. Keyboard input also counts. No keys are saved.",
               foreground=theme.MUTED).pack(anchor="w",pady=(0,10))
+    ttk.Label(win,text="Dock read shows the current binding. Diff means it differs from Expected.",foreground=theme.MUTED).pack(anchor="w")
     grid=ttk.Frame(win)
     grid.pack(fill="x")
     rows=[]
-    for col,(title,width) in enumerate(zip(("Button","Expected","Windows","Result","Demo dock" if demo else "Dock read"),(8,11,23,10,19))):
+    for col,(title,width) in enumerate(zip(("Button","Expected","Windows","Result","Demo dock" if demo else "Dock read"),(8,11,23,10,24))):
         ttk.Label(grid,text=title,width=width,foreground=theme.LILAC).grid(row=0,column=col,sticky="ew")
     for i in range(1,count+1):
         cells=[]
