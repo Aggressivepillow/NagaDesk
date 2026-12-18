@@ -30,7 +30,7 @@ if os.name=="nt" and __name__=="__main__" and not CHECK:
 
 
 root=tk.Tk()
-root.title(("DEMO • " if DEMO else "")+"NagaDesk   /   0.21   /   Hardware preview")
+root.title(("DEMO • " if DEMO else "")+"NagaDesk   /   0.22   /   Hardware preview")
 bg,ink,accent=theme.BG,theme.TEXT,theme.LILAC
 style=theme.setup(root)
 pool=ThreadPoolExecutor(1)
@@ -125,6 +125,13 @@ label(f,"Low battery alert",10,theme.MUTED)
 threshold=select(f,range(5,55,5),4)
 threshold.set("20")
 label(f,"%")
+two=restore.ButtonTwo(folder)
+button(f,"Check button 2",lambda:check_two())
+two_toggle=button(f,"",lambda:toggle_two())
+def update_two():
+    state=("Paused" if two.paused else "On") if two.token else "Off"
+    two_toggle.configure(text="Keep top-row 2 • "+state)
+update_two()
 heading("Thumb buttons","Keep leaves the existing key unchanged on manual apply")
 rows=[]
 for i in range(12):
@@ -350,6 +357,9 @@ def show_power(result):
     except (sqlite3.Error,OSError) as err: report("History unavailable • "+str(err))
     if not busy and not games: resume_bindings()
     sync_pulse()
+    if two.token and not two.paused and not busy and not games and not calibrating and not root.grab_current() and plate.get()=="12" and state=="On battery":
+        check_auto_two()
+
 def offline(err):
     global pending
     pending=False
@@ -374,10 +384,78 @@ def tick():
 if db.get("last"):
     name.set(db["last"])
     load()
+def check_auto_two():
+    global busy
+    busy=True
+    def done(note):
+        global busy
+        busy=False
+        if note and "Nothing written" not in note: report(note)
+    def failed(err):
+        two.paused=True
+        update_two()
+        finish("Button 2 paused • "+err+" Toggle off and on to resume.")
+    submit(two.check,done,failed)
+
+def toggle_two():
+    global busy
+    if busy: return
+    if two.token:
+        try: two.disable()
+        except OSError as err: return report("Cannot disable correction • "+str(err))
+        update_two()
+        return report("Automatic correction off. Current binding unchanged.")
+    if games or calibrating or allow_restore or recovery.target or plate.get()!="12":
+        return report("Select 12 buttons and turn off games, calibration and reconnect restore first.")
+    if not DEMO and not messagebox.askyesno("Keep top-row 2",
+            "Set live button 2 to top-row 2 now and correct plain Numpad 2 on battery refreshes, including after restart? "
+            "Use one paired 12-button mouse and keep Synapse closed. This applies across onboard profiles on this receiver. "
+            "Other assignments are protected. No onboard slots are written.",default="no"): return
+    busy=True
+    def job():
+        with p.connect() as d: return two.enable(d)
+    def done(note):
+        update_two()
+        finish(note)
+    submit(job,done,lambda err:finish("Automatic correction unavailable • "+err))
+
+def check_two():
+    if busy or games or calibrating or recovery.target or plate.get()!="12":
+        return report("Select 12 buttons and finish other operations before checking.")
+    win=panel("Check button 2")
+    ttk.Label(win,text="Tap thumb button 2 once",foreground=accent,font=("Segoe UI",14,"bold")).pack(anchor="w")
+    ttk.Label(win,text="Only this window listens. Keyboard presses also count. No changes are made.").pack(pady=6)
+    output=ttk.Label(win,text="Waiting for input…",wraplength=510)
+    output.pack(anchor="w",pady=8)
+    locked=False
+    def press(event):
+        nonlocal locked
+        global busy
+        if event.keysym=="Escape":
+            win.destroy()
+            return "break"
+        key=plate_editor.output_label(event.keysym,event.state,keycode=event.keycode,windows=win.tk.call("tk","windowingsystem")=="win32")
+        if locked or busy or key is None: return "break"
+        locked=busy=True
+        output.configure(text=f"Windows: {key} • reading the dock twice…")
+        def job():
+            with p.connect() as d: return p.check_button_two(d)
+        def done(value):
+            finish("Button 2 check complete • no bindings changed.")
+            if win.winfo_exists():
+                output.configure(text=f"Windows: {key}    Dock after press: {value}")
+        submit(job,done,lambda err:done("Unavailable"))
+        return "break"
+    win.bind("<KeyPress>",press)
+    ttk.Button(win,text="Close",command=win.destroy).pack(pady=5)
+    win.after_idle(win.focus_set)
+
 def change_two(win,target):
     global busy
     if busy or calibrating or games or recovery.target or plate.get()!="12":
         return report("Select the 12-button plate and stop automatic operations before changing button 2.")
+    if two.token and target=="Numpad 2":
+        return messagebox.showinfo("Button 2","Turn off Keep top-row 2 first.",parent=win)
     if not DEMO and not messagebox.askyesno("Change button 2 only",
             f"Set live thumb button 2 to {target}? Use one paired Naga V2 Pro with its 12-button plate and Synapse closed. "
             "Only a verified plain Numpad 2 or top-row 2 can be changed. "
@@ -528,6 +606,7 @@ if os.name=="nt" and __name__=="__main__" and not DEMO:
 def toggle_restore():
     global allow_restore
     if busy: return
+    if two.token: return report("Turn off Keep top-row 2 before enabling full reconnect restore.")
     if games: return report("Game profiles already handle reconnects.")
     if not allow_restore and not messagebox.askyesno("Reconnect restore",
         "After your next manual Apply bindings or Apply all, restore those keys when battery readings resume after an interruption? A temporary read error can also trigger this. Use only with one dock and the same mouse. Ends on exit."): return
@@ -618,13 +697,26 @@ def test_buttons():
         return report("Finish other operations and stop automatic profiles or restore before testing.")
     count=int(plate.get())
     win=panel("Thumb button test")
-    update=plate_editor.tester(win,count,DEMO)
-    busy=True
+    again=False
+    def scan():
+        nonlocal again
+        global busy
+        if busy:
+            again=True
+            return
+        busy=True
+        submit(lambda:p.plate_status(count,targets),done,lambda error:done({}))
+    update=plate_editor.tester(win,count,DEMO,scan)
     def done(results):
+        nonlocal again
         finish("Button test • saved profiles and bindings unchanged.")
-        if win.winfo_exists(): update(results)
+        if win.winfo_exists():
+            if again:
+                again=False
+                scan()
+            else: update(results)
     targets={i:plate_editor.expected(i) for i in range(1,count+1)}
-    submit(lambda:p.plate_status(count,targets),done,lambda error:done({}))
+    scan()
 
 
 def button_map():

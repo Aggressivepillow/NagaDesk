@@ -37,3 +37,9 @@ For a stable, unexpected layer 1 reply on the live bank, the comparison also ask
 ### Correcting live button 2
 
 With the 12-button plate installed and Synapse closed, **Compare bindings** is still read-only. Its separate **Use top-row 2** and **Use Numpad 2** actions require confirmation on live hardware. They accept only two identical reads of the exact unmodified 2 or keypad 2 record. They target live button 2 alone, with no slot selection or profile save. Verify with **Test buttons** and recheck after a reconnect. Use the other action to switch back. An ambiguous write is never automatically resent.
+
+### Button 2 after reconnect
+
+Use **Check button 2** with the 12-button plate. Tap thumb button 2 once while the window has focus. The app compares the Windows event with two fresh reads. If Windows says Pad 2 while the dock says Top-row 2, leave automatic correction off. The dock record alone cannot prove what a game receives.
+
+**Keep top-row 2** is optional and off by default. Enabling it checks the current assignment and corrects plain Numpad 2 immediately. It remembers a receiver identity hash locally in button-two.sha256. While running it checks again on successful on-battery refreshes (normally every minute), including after app restart. It skips game switching, calibration, dialogs and other plates. The receiver identity cannot guarantee which mouse is paired. Use one dock and one paired mouse, with Synapse closed. It applies across hardware profiles. No onboard slots are written. The setting pauses on failed checks. Toggle off to remove it, then on to re-enable. Disabling does not undo an existing live change.

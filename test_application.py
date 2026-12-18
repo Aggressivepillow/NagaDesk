@@ -155,3 +155,56 @@ class Application(unittest.TestCase):
         self.assertEqual(protocol.demo.writes,2)
         self.assertEqual(len(protocol.demo.keys),1)
         self.assertFalse(protocol.demo.lights)
+
+    def test_two_short_disconnect_and_restart(self):
+        import restore
+        demo=protocol.demo
+        pad=bytes([0,65,0,2,2,0,90,0,0,0])
+        demo.keys[pad[:3]]=pad
+        self.click("Refresh")
+        self.assertEqual(demo.writes,0)
+        self.ui["toggle_two"]()
+        self.assertEqual(demo.writes,1)
+        self.assertEqual(demo.keys[pad[:3]][6],31)
+        self.click("Refresh")
+        self.assertEqual(demo.writes,1)
+        demo.keys[pad[:3]]=pad
+        self.ui["two"]=restore.ButtonTwo(self.ui["folder"])
+        self.click("Refresh")
+        self.assertEqual(demo.writes,2)
+        self.assertEqual(len(demo.keys),1)
+        self.ui["toggle_two"]()
+        demo.keys[pad[:3]]=pad
+        self.click("Refresh")
+        self.assertEqual(demo.writes,2)
+        self.assertIsNone(restore.ButtonTwo(self.ui["folder"]).token)
+
+    def test_wrong_identity_and_unexpected_key(self):
+        self.ui["toggle_two"]()
+        demo=protocol.demo
+        demo.keys[bytes([0,65,0])]=bytes([0,65,0,2,2,0,90,0,0,0])
+        with patch("restore.serial",return_value="OTHERDEVICE"):
+            self.click("Refresh")
+        self.assertTrue(self.ui["two"].paused)
+        self.click("Refresh")
+        self.assertEqual(demo.writes,0)
+        self.ui["toggle_two"]()
+        demo.keys.clear()
+        self.ui["toggle_two"]()
+        demo.keys[bytes([0,65,0])]=bytes([0,65,0,2,2,1,90,0,0,0])
+        self.click("Refresh")
+        self.assertTrue(self.ui["two"].paused)
+        self.assertEqual(demo.writes,0)
+
+    def test_skip_charging_and_other_plates(self):
+        self.ui["toggle_two"]()
+        demo=protocol.demo
+        demo.keys[bytes([0,65,0])]=bytes([0,65,0,2,2,0,90,0,0,0])
+        self.click("Charging")
+        self.ui["plate"].set("6")
+        self.click("Normal")
+        self.assertEqual(demo.writes,0)
+        self.ui["plate"].set("12")
+        self.click("Offline")
+        self.click("Normal")
+        self.assertEqual(demo.writes,1)

@@ -143,7 +143,7 @@ class ButtonTest:
         return "Match" if value==expected(index) else "Check"
 
 
-def tester(win,count,demo):
+def tester(win,count,demo,rescan):
     windows=win.tk.call("tk","windowingsystem")=="win32"
     model=ButtonTest(count)
     prompt=ttk.Label(win,font=("Segoe UI",14,"bold"),foreground=theme.LILAC)
@@ -165,8 +165,15 @@ def tester(win,count,demo):
             cells.append(cell)
         rows.append(cells)
 
+    complete=False
     def refresh():
+        nonlocal complete
         n=len(model.values)
+        was_complete=complete
+        complete=n==count
+        if complete and not was_complete:
+            for cells in rows: cells[4].configure(text="Rechecking…")
+            rescan()
         prompt.configure(text=f"Press button {n+1} of {count}" if n<count else "Complete • review Windows output and dock reads")
         for i,cells in enumerate(rows,1):
             for cell in cells: cell.configure(bg=theme.TINT if i==n+1 else theme.PANEL if i%2 else theme.BG)

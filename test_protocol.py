@@ -123,3 +123,10 @@ class ButtonTwo(unittest.TestCase):
         with patch("protocol.command",side_effect=[self.pad,self.pad,IOError(),self.top,self.top]) as cmd:
             with self.assertRaisesRegex(p.ReportError,"reads back"): p.set_button_two(None,"Top-row 2")
             self.assertEqual([call.args[2] for call in cmd.call_args_list],[140,140,12,140,140])
+
+    def test_fresh_button_two_reads(self):
+        for first,second,result in [(self.top,self.top,"Top-row 2"),(self.pad,self.pad,"Numpad 2"),
+                                    (self.top,self.pad,"Readings disagree")]:
+            with patch("protocol.command",side_effect=[first,second]) as cmd:
+                self.assertEqual(p.check_button_two(None),result)
+                self.assertEqual([call.args[2] for call in cmd.call_args_list],[140,140])

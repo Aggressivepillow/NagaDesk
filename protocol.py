@@ -133,6 +133,15 @@ def read_key(d,button,slot=0):
         raise ReportError(f"02/8C unsupported binding length {r[4]}")
     return r[:10]
 
+def check_button_two(d):
+    args=bytes([0,0x41])+bytes(8)
+    record=command(d,2,140,args)
+    if record!=command(d,2,140,args): return "Readings disagree"
+    if record==bytes([0,65,0,2,2,0,31,0,0,0]): return "Top-row 2"
+    if record==bytes([0,65,0,2,2,0,90,0,0,0]): return "Numpad 2"
+    return "Other or unsupported"
+
+
 def set_button_two(d,target):
     """Only swap exact live unmodified keypad/top-row 2 on the 12-button bank."""
     records={label:bytes([0,0x41,0,2,2,0,usage,0,0,0])
@@ -424,7 +433,7 @@ def diagnostics(size):
     from datetime import datetime
     if size not in (6,12):
         raise ValueError("Select the 6 or 12 button plate.")
-    lines=[("SIMULATION • " if demo else "")+"NagaDesk 0.21   •   Read-only check",
+    lines=[("SIMULATION • " if demo else "")+"NagaDesk 0.22   •   Read-only check",
            datetime.now().astimezone().isoformat(timespec="seconds")]
     issues=[]
 
