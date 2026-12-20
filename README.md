@@ -22,6 +22,8 @@ The Windows workflow runs on manual dispatch, version tags, or changes to Python
 2. Merge to main, then tag that commit with `v` plus the version and push the tag, for example `git tag v0.27 && git push origin v0.27`.
 3. After every check passes, the workflow publishes a GitHub release for the tag with the ZIP, the setup program and SHA256SUMS.txt. It stops if the tag does not match `version.py`.
 
+You can also create the release on github.com instead (Releases, Draft a new release, new tag `v0.27` on main, Publish). That creates the tag, and the workflow attaches the files to that release a few minutes later.
+
 ### Dependencies
 
 `requirements.in` and `build-requirements.in` list what NagaDesk needs. `requirements.txt` and `build-requirements.txt` pin every package, including indirect ones, with SHA-256 hashes, and every install uses `--require-hashes`, so pip refuses any file that differs from the reviewed one. After editing an `.in` file, regenerate both lock files with [uv](https://docs.astral.sh/uv/):
