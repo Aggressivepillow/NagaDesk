@@ -3,7 +3,7 @@ import os,sys,subprocess,shutil,uuid
 from pathlib import Path
 from version import VERSION
 
-FILES="dock_alert.py theme.py apply_profile.py profiles.py simulator.py calibration.py app.py automatic.py desktop.py history.py mouse_options.py performance.py plate_editor.py protocol.py restore.py version.py requirements.txt README.txt LICENSE".split()
+FILES="dock_alert.py theme.py apply_profile.py profiles.py simulator.py calibration.py app.py automatic.py desktop.py history.py mouse_options.py performance.py plate_editor.py protocol.py restore.py dialogs.py version.py requirements.txt README.txt LICENSE".split()
 SHORTCUT=r"""
 $ErrorActionPreference = 'Stop'
 $menu = [Environment]::GetFolderPath('Programs')
@@ -32,7 +32,7 @@ def install():
     subprocess.run([sys.executable,"-m","venv",env],check=True)
     python=env/"Scripts"/"python.exe"
     subprocess.run([python,"-m","pip","install","--require-hashes","-r",dest/"requirements.txt"],check=True)
-    subprocess.run([python,"-c","import theme,apply_profile,profiles,simulator,calibration,tkinter,hid,pystray,PIL.Image,mouse_options,automatic,performance,history,restore,desktop,plate_editor,version"],cwd=dest,check=True)
+    subprocess.run([python,"-c","import theme,apply_profile,profiles,simulator,calibration,tkinter,hid,pystray,PIL.Image,mouse_options,automatic,performance,history,restore,desktop,plate_editor,dialogs,version"],cwd=dest,check=True)
     powershell=Path(os.environ["SystemRoot"])/"System32"/"WindowsPowerShell"/"v1.0"/"powershell.exe"
     subprocess.run([powershell,"-NoProfile","-NonInteractive","-Command",SHORTCUT],
                    env=dict(os.environ,NAGADESK_PY=str(python.with_name("pythonw.exe")),NAGADESK_APP=str(dest)),check=True)
