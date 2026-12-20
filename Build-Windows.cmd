@@ -7,6 +7,7 @@ set "PY=.build\Scripts\python.exe"
 "%PY%" -m unittest -v || goto failed
 "%PY%" smoke_windows.py || goto failed
 "%PY%" -m PyInstaller --noconfirm --clean --windowed --onedir --name NagaDesk --hidden-import pystray._win32 --hidden-import hid app.py || goto failed
+copy /y LICENSE "dist\NagaDesk\LICENSE.txt" >nul || goto failed
 start "" /wait "dist\NagaDesk\NagaDesk.exe" --self-check
 if errorlevel 1 goto failed
 echo Launch dist\NagaDesk\NagaDesk.exe. Keep its entire folder together.

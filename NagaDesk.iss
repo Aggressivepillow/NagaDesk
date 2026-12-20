@@ -14,6 +14,7 @@ AppMutex=Local\NagaDesk_SingleInstance
 [Files]
 Source: "dist\NagaDesk\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 Source: "README.txt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
 
 [Icons]
 Name: "{userprograms}\NagaDesk"; Filename: "{app}\NagaDesk.exe"; WorkingDir: "{app}"

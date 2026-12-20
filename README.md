@@ -2,7 +2,9 @@
 
 A Windows preview for one Naga V2 Pro paired with one Mouse Dock Pro.
 
-[Start here](START-HERE.txt) · [Hardware and calibration guide](README.txt)
+[Start here](START-HERE.txt) · [Hardware and calibration guide](README.txt) · [License](LICENSE)
+
+> **Unofficial.** NagaDesk is an independent project. It is not affiliated with, endorsed by or supported by Razer Inc. Razer, Synapse, Naga and HyperShift are trademarks of Razer Inc., used here only to identify compatible hardware. Changing device settings with third-party software is at your own risk.
 
 ## Before connecting the mouse
 
@@ -43,3 +45,7 @@ With the 12-button plate installed and Synapse closed, **Compare bindings** is s
 Use **Check button 2** with the 12-button plate. Tap thumb button 2 once while the window has focus. The app compares the Windows event with two fresh reads. If Windows says Pad 2 while the dock says Top-row 2, leave automatic correction off. The dock record alone cannot prove what a game receives.
 
 **Keep top-row 2** is optional and off by default. Enabling it checks the current assignment and corrects plain Numpad 2 immediately. It remembers a receiver identity hash locally in button-two.sha256. While running it checks again on successful on-battery refreshes (normally every minute), including after app restart. It skips game switching, calibration, dialogs and other plates. The receiver identity cannot guarantee which mouse is paired. Use one dock and one paired mouse, with Synapse closed. It applies across hardware profiles. No onboard slots are written. The setting pauses on failed checks. Toggle off to remove it, then on to re-enable. Disabling does not undo an existing live change.
+
+## License
+
+MIT. See [LICENSE](LICENSE). The software is provided as is, without warranty.

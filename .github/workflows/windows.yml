@@ -32,6 +32,7 @@ jobs:
           if ($LASTEXITCODE) { throw 'Window checks failed' }
           python -m PyInstaller --clean --noconfirm --windowed --onedir --name NagaDesk --hidden-import pystray._win32 --hidden-import hid app.py
           if ($LASTEXITCODE) { throw 'Packaging failed' }
+          Copy-Item LICENSE .\dist\NagaDesk\LICENSE.txt
           $check = Start-Process .\dist\NagaDesk\NagaDesk.exe -ArgumentList '--self-check' -Wait -PassThru
           if ($check.ExitCode) { throw 'Packaged demo check failed' }
           Compress-Archive -Path .\dist\NagaDesk -DestinationPath NagaDesk-Windows-x64.zip

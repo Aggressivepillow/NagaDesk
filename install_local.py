@@ -2,7 +2,7 @@
 import os,sys,subprocess,shutil,uuid
 from pathlib import Path
 
-FILES="dock_alert.py theme.py apply_profile.py profiles.py simulator.py calibration.py app.py automatic.py desktop.py history.py mouse_options.py performance.py plate_editor.py protocol.py restore.py requirements.txt README.txt".split()
+FILES="dock_alert.py theme.py apply_profile.py profiles.py simulator.py calibration.py app.py automatic.py desktop.py history.py mouse_options.py performance.py plate_editor.py protocol.py restore.py requirements.txt README.txt LICENSE".split()
 SHORTCUT=r"""
 $ErrorActionPreference = 'Stop'
 $menu = [Environment]::GetFolderPath('Programs')
