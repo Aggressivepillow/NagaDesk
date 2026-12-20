@@ -124,6 +124,14 @@ class ButtonTwo(unittest.TestCase):
             with self.assertRaisesRegex(p.ReportError,"reads back"): p.set_button_two(None,"Top-row 2")
             self.assertEqual([call.args[2] for call in cmd.call_args_list],[140,140,12,140,140])
 
+    def test_transient_only_before_write(self):
+        for replies in ([IOError()], [self.pad,IOError()]):
+            with patch("protocol.command",side_effect=replies):
+                with self.assertRaises(p.ButtonTwoUnavailable): p.set_button_two(None,"Top-row 2")
+        with patch("protocol.command",side_effect=[self.pad,self.pad,b"",IOError(),self.pad]):
+            with self.assertRaises(p.ReportError) as caught: p.set_button_two(None,"Top-row 2")
+            self.assertNotIsInstance(caught.exception,p.ButtonTwoUnavailable)
+
     def test_fresh_button_two_reads(self):
         for first,second,result in [(self.top,self.top,"Top-row 2"),(self.pad,self.pad,"Numpad 2"),
                                     (self.top,self.pad,"Readings disagree")]:

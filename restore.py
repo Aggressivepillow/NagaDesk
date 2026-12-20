@@ -48,7 +48,7 @@ class ButtonTwo:
         from hashlib import sha256
         identity=serial(d)
         if not identity:
-            raise IOError("Device identity unavailable. No correction attempted.")
+            raise p.ButtonTwoUnavailable("Device identity unavailable. No correction attempted.")
         return sha256(identity.encode("ascii")).digest()
 
     def enable(self,d):
@@ -67,7 +67,12 @@ class ButtonTwo:
 
     def check(self):
         if not self.token or self.paused: return
-        with p.connect() as d:
+        from contextlib import ExitStack
+        with ExitStack() as stack:
+            try:
+                d=stack.enter_context(p.connect())
+            except (OSError, RuntimeError) as error:
+                raise p.ButtonTwoUnavailable(str(error)) from error
             if self.identify(d)!=self.token:
                 raise IOError("Device identity changed. No correction attempted.")
             return p.set_button_two(d,"Top-row 2")

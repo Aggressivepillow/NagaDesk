@@ -19,10 +19,10 @@ The Windows workflow runs on manual dispatch, version tags, or changes to Python
 ### Publishing a release
 
 1. Change `VERSION` in `version.py`, then update the version shown in README.txt and START-HERE.txt. `test_version.py` fails if they disagree.
-2. Merge to main, then tag that commit with `v` plus the version and push the tag, for example `git tag v0.27 && git push origin v0.27`.
+2. Merge to main, then tag that commit with `v` plus the version and push the tag, for example `git tag v0.28 && git push origin v0.28`.
 3. After every check passes, the workflow publishes a GitHub release for the tag with the ZIP, the setup program and SHA256SUMS.txt. It stops if the tag does not match `version.py`.
 
-You can also create the release on github.com instead (Releases, Draft a new release, new tag `v0.27` on main, Publish). That creates the tag, and the workflow attaches the files to that release a few minutes later.
+You can also create the release on github.com instead (Releases, Draft a new release, new tag `v0.28` on main, Publish). That creates the tag, and the workflow attaches the files to that release a few minutes later.
 
 ### Dependencies
 
@@ -61,7 +61,7 @@ With the 12-button plate installed and Synapse closed, **Compare bindings** is s
 
 Use **Check button 2** with the 12-button plate. Tap thumb button 2 once while the window has focus. The app compares the Windows event with two fresh reads. If Windows says Pad 2 while the dock says Top-row 2, leave automatic correction off. The dock record alone cannot prove what a game receives.
 
-**Keep top-row 2** is optional and off by default. Enabling it checks the current assignment and corrects plain Numpad 2 immediately. It remembers a receiver identity hash locally in button-two.sha256. While running it checks again on successful on-battery refreshes (normally every minute), including after app restart. It skips game switching, calibration, dialogs and other plates. The receiver identity cannot guarantee which mouse is paired. Use one dock and one paired mouse, with Synapse closed. It applies across hardware profiles. No onboard slots are written. The setting pauses on failed checks. Toggle off to remove it, then on to re-enable. Disabling does not undo an existing live change.
+**Keep top-row 2** is optional and off by default. Enabling it checks the current assignment and corrects plain Numpad 2 immediately. It remembers a receiver identity hash locally in button-two.sha256. While running it checks again on successful on-battery refreshes (normally every minute), including after app restart. It skips game switching, calibration, dialogs and other plates. The receiver identity cannot guarantee which mouse is paired. Use one dock and one paired mouse, with Synapse closed. It applies across hardware profiles. No onboard slots are written. Temporary connection, identity-read and binding-read failures retry on the next eligible refresh. A different receiver, unexpected or inconsistent binding, or unconfirmed write pauses correction. Close the tester and click Refresh to run a check immediately on battery. Check button 2 also shows the dock assignment without waiting for Windows input. Toggle off to remove it, then on to re-enable. Disabling does not undo an existing live change.
 
 ## License
 

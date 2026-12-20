@@ -39,6 +39,10 @@ class ReportError(IOError):
     """Only fixed descriptions and numeric protocol metadata may enter the report."""
 
 
+class ButtonTwoUnavailable(ReportError):
+    """Temporary read failure before any button write was attempted."""
+
+
 class ReplyIDError(ReportError):
     """The response belongs to a different transaction or command."""
 
@@ -149,7 +153,12 @@ def set_button_two(d,target):
              for label,usage in (("Top-row 2",0x1f),("Numpad 2",0x5a))}
     wanted=records[target]
     def read():
-        return command(d,2,140,bytes([0,0x41])+bytes(8))
+        try:
+            return command(d,2,140,bytes([0,0x41])+bytes(8))
+        except (OSError, RuntimeError) as error:
+            # During verification the outer write handler converts this to a
+            # permanent ReportError so an uncertain write is never repeated.
+            raise ButtonTwoUnavailable(str(error)) from error
     before=read()
     if before not in records.values():
         raise ReportError("Unexpected button 2 record. Nothing written.")

@@ -204,6 +204,30 @@ class Application(unittest.TestCase):
         self.assertTrue(self.ui["two"].paused)
         self.assertEqual(demo.writes,0)
 
+    def test_two_retries_only_before_write_after_restart(self):
+        import restore
+        self.ui["toggle_two"]()
+        demo=protocol.demo
+        pad=bytes([0,65,0,2,2,0,90,0,0,0])
+        demo.keys[pad[:3]]=pad
+        self.ui["two"]=restore.ButtonTwo(self.ui["folder"])
+        self.click("Charging")
+        with patch("restore.serial",return_value=None):
+            self.click("Normal")
+        self.assertFalse(self.ui["two"].paused)
+        with patch("restore.ButtonTwo.check",side_effect=protocol.ButtonTwoUnavailable("busy")):
+            self.click("Refresh")
+        self.assertEqual(demo.writes,0)
+        self.click("Refresh")
+        self.assertEqual(demo.writes,1)
+        self.assertEqual(demo.keys[pad[:3]][6],31)
+        demo.keys[pad[:3]]=pad
+        with patch("protocol.set_button_two",side_effect=protocol.ReportError("Unconfirmed write")):
+            self.click("Refresh")
+        self.click("Refresh")
+        self.assertTrue(self.ui["two"].paused)
+        self.assertEqual(demo.writes,1)
+
     def test_skip_charging_and_other_plates(self):
         self.ui["toggle_two"]()
         demo=protocol.demo

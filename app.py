@@ -399,7 +399,12 @@ def check_auto_two():
         two.paused=True
         update_two()
         finish("Button 2 paused • "+err+" Toggle off and on to resume.")
-    submit(two.check,done,failed)
+    def check():
+        try:
+            return two.check()
+        except p.ButtonTwoUnavailable as error:
+            return "Button 2 waiting for next battery refresh • "+str(error)
+    submit(check,done,failed)
 
 def toggle_two():
     global busy
@@ -424,6 +429,7 @@ def toggle_two():
     submit(job,done,lambda err:finish("Automatic correction unavailable • "+err))
 
 def check_two():
+    global busy
     if busy or games or calibrating or recovery.target or plate.get()!="12":
         return report("Select 12 buttons and finish other operations before checking.")
     win=panel("Check button 2")
@@ -431,6 +437,17 @@ def check_two():
     ttk.Label(win,text="Only this window listens. Keyboard presses also count. No changes are made.").pack(pady=6)
     output=ttk.Label(win,text="Waiting for input…",wraplength=510)
     output.pack(anchor="w",pady=8)
+    dock=ttk.Label(win,text="Reading current dock assignment…")
+    dock.pack(anchor="w")
+    def job():
+        with p.connect() as d: return p.check_button_two(d)
+    def initial(value):
+        global busy
+        busy=False
+        if win.winfo_exists():
+            dock.configure(text="Dock before press • "+value)
+    busy=True
+    submit(job,initial,lambda err:initial("Unavailable"))
     locked=False
     def press(event):
         nonlocal locked
@@ -439,11 +456,12 @@ def check_two():
             win.destroy()
             return "break"
         key=plate_editor.output_label(event.keysym,event.state,keycode=event.keycode,windows=win.tk.call("tk","windowingsystem")=="win32")
-        if locked or busy or key is None: return "break"
-        locked=busy=True
+        if locked or key is None: return "break"
+        locked=True
+        output.configure(text=f"Windows: {key}")
+        if busy: return "break"
+        busy=True
         output.configure(text=f"Windows: {key} • reading the dock twice…")
-        def job():
-            with p.connect() as d: return p.check_button_two(d)
         def done(value):
             finish("Button 2 check complete • no bindings changed.")
             if win.winfo_exists():
