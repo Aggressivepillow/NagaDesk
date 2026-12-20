@@ -1,11 +1,15 @@
+#ifndef AppVer
+  #error Pass the version from version.py, for example ISCC /DAppVer=0.26 NagaDesk.iss (Build-Installer.cmd does this).
+#endif
+
 [Setup]
 AppName=NagaDesk
-AppVersion=0.26
+AppVersion={#AppVer}
 AppId=NagaDesk.Windows
 DefaultDirName={localappdata}\Programs\NagaDesk
 PrivilegesRequired=lowest
 OutputDir=installer
-OutputBaseFilename=NagaDesk-Setup-0.26
+OutputBaseFilename=NagaDesk-Setup-{#AppVer}
 UninstallDisplayIcon={app}\NagaDesk.exe
 Compression=lzma2
 SolidCompression=yes
@@ -14,6 +18,7 @@ AppMutex=Local\NagaDesk_SingleInstance
 [Files]
 Source: "dist\NagaDesk\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 Source: "README.txt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
 
 [Icons]
 Name: "{userprograms}\NagaDesk"; Filename: "{app}\NagaDesk.exe"; WorkingDir: "{app}"

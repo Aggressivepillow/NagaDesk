@@ -1,7 +1,14 @@
 NagaDesk 0.26 | Unofficial Windows hardware preview
 Target: one Mouse Dock Pro (1532:00A4) paired to one Naga V2 Pro.
 No Synapse dependency. No cloud account. No pairing or firmware changes.
-Windows interface checked with simulated data. Physical hardware is unverified.
+Windows interface checked with simulated data. Tested by the author on one
+Naga V2 Pro with a Mouse Dock Pro. Other units and firmware are unverified.
+
+UNOFFICIAL SOFTWARE
+NagaDesk is not affiliated with, endorsed by or supported by Razer Inc.
+Razer, Synapse, Naga and HyperShift are trademarks of Razer Inc., used only
+to identify compatible hardware. Use at your own risk. MIT License: see
+LICENSE. The software is provided as is, without warranty.
 
 BEFORE CONNECTING HARDWARE
 See START-HERE.txt for the no-device test launcher and isolated demo.

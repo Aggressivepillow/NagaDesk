@@ -89,6 +89,14 @@ class Application(unittest.TestCase):
         with patch("performance.maximum_only",side_effect=IOError("mock")):
             self.click("Set 1000 Hz only • leave DPI unchanged")
         self.assertIsNone(self.ui["settings"][2])
+    def test_dialog_updates_shared_settings(self):
+        # performance_window lives in dialogs.py; its result must reach app.py's settings.
+        self.ui["settings"]=([400,800],2,None)
+        self.click("DPI & polling")
+        self.click("Set 1000 Hz only • leave DPI unchanged")
+        self.assertEqual(self.ui["settings"],([400,800],2,1000))
+        self.assertFalse(self.ui["busy"])
+        self.assertIs(self.ui["ui"].settings,self.ui["settings"])
     def test_no_wheel_control_writes(self):
         self.click("Wheel & onboard")
         self.click("Read device")
