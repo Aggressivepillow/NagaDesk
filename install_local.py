@@ -31,7 +31,7 @@ def install():
     env=dest/"venv"
     subprocess.run([sys.executable,"-m","venv",env],check=True)
     python=env/"Scripts"/"python.exe"
-    subprocess.run([python,"-m","pip","install","-r",dest/"requirements.txt"],check=True)
+    subprocess.run([python,"-m","pip","install","--require-hashes","-r",dest/"requirements.txt"],check=True)
     subprocess.run([python,"-c","import theme,apply_profile,profiles,simulator,calibration,tkinter,hid,pystray,PIL.Image,mouse_options,automatic,performance,history,restore,desktop,plate_editor,version"],cwd=dest,check=True)
     powershell=Path(os.environ["SystemRoot"])/"System32"/"WindowsPowerShell"/"v1.0"/"powershell.exe"
     subprocess.run([powershell,"-NoProfile","-NonInteractive","-Command",SHORTCUT],

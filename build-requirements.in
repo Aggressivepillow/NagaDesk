@@ -1,0 +1,3 @@
+# Build-only tools. Edit here, then regenerate build-requirements.txt (see README.md).
+-r requirements.in
+pyinstaller>=6.12,<7

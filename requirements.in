@@ -1,0 +1,4 @@
+# Runtime dependencies. Edit here, then regenerate requirements.txt (see README.md).
+hidapi==0.14.0.post4
+pystray==0.19.5
+Pillow>=11.3,<14

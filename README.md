@@ -14,7 +14,22 @@ The live preview includes 6- and 12-button keyboard assignments, fixed colors or
 
 ## Windows builds
 
-The Windows workflow runs on manual dispatch, version tags, or changes to Python, build scripts, requirements or the workflow on main. It runs automated tests, checks the Tk interface with simulated inputs, checks the packaged app in simulation, and builds an unsigned per-user installer. The workflow uploads a portable ZIP, setup program and SHA-256 checksums as artifacts for seven days. It does not publish releases.
+The Windows workflow runs on manual dispatch, version tags, or changes to Python, build scripts, requirements or the workflow on main. It runs automated tests, checks the Tk interface with simulated inputs, checks the packaged app in simulation, and builds an unsigned per-user installer. The workflow uploads a portable ZIP, setup program and SHA-256 checksums as artifacts for seven days.
+
+### Publishing a release
+
+1. Change `VERSION` in `version.py`, then update the version shown in README.txt and START-HERE.txt. `test_version.py` fails if they disagree.
+2. Merge to main, then tag that commit with `v` plus the version and push the tag, for example `git tag v0.27 && git push origin v0.27`.
+3. After every check passes, the workflow publishes a GitHub release for the tag with the ZIP, the setup program and SHA256SUMS.txt. It stops if the tag does not match `version.py`.
+
+### Dependencies
+
+`requirements.in` and `build-requirements.in` list what NagaDesk needs. `requirements.txt` and `build-requirements.txt` pin every package, including indirect ones, with SHA-256 hashes, and every install uses `--require-hashes`, so pip refuses any file that differs from the reviewed one. After editing an `.in` file, regenerate both lock files with [uv](https://docs.astral.sh/uv/):
+
+```
+uv pip compile --universal --python-version 3.12 --generate-hashes --no-header requirements.in -o requirements.txt
+uv pip compile --universal --python-version 3.12 --generate-hashes --no-header build-requirements.in -o build-requirements.txt
+```
 
 Keep device profiles, game paths, calibration reports and logs on your own computer. Review any diagnostics before posting them publicly.
 
