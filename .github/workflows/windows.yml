@@ -44,7 +44,9 @@ jobs:
             choco install innosetup -y --no-progress
             if ($LASTEXITCODE) { throw 'Inno Setup installation failed' }
           }
-          & $compiler NagaDesk.iss
+          $version = python -c "import version; print(version.VERSION)"
+          if ($LASTEXITCODE -or !$version) { throw 'Version lookup failed' }
+          & $compiler "/DAppVer=$version" NagaDesk.iss
           if ($LASTEXITCODE) { throw 'Installer build failed' }
           Get-FileHash .\NagaDesk-Windows-x64.zip, .\installer\*.exe -Algorithm SHA256 |
             ForEach-Object { "$($_.Hash)  $(Split-Path $_.Path -Leaf)" } |

@@ -11,9 +11,12 @@ if not defined COMPILER (
 )
 call Build-Windows.cmd installer
 if errorlevel 1 exit /b 1
-"%COMPILER%" NagaDesk.iss
+set "APPVER="
+for /f "usebackq delims=" %%V in (`.build\Scripts\python.exe -c "import version;print(version.VERSION)"`) do set "APPVER=%%V"
+if not defined APPVER goto failed
+"%COMPILER%" /DAppVer=%APPVER% NagaDesk.iss
 if errorlevel 1 goto failed
-echo Created installer\NagaDesk-Setup-0.26.exe
+echo Created installer\NagaDesk-Setup-%APPVER%.exe
 pause
 exit /b 0
 :failed

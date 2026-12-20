@@ -3,6 +3,7 @@ from functools import reduce
 from operator import xor
 from contextlib import contextmanager
 from time import sleep
+from version import VERSION
 
 KEYS = {k:i for i,k in enumerate("ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890",4)}
 KEYS.update({k:i for i,k in enumerate(["Enter","Esc","Backspace","Tab","Space","-","=","[","]","Backslash"],40)})
@@ -433,7 +434,7 @@ def diagnostics(size):
     from datetime import datetime
     if size not in (6,12):
         raise ValueError("Select the 6 or 12 button plate.")
-    lines=[("SIMULATION • " if demo else "")+"NagaDesk 0.26   •   Read-only check",
+    lines=[("SIMULATION • " if demo else "")+f"NagaDesk {VERSION}   •   Read-only check",
            datetime.now().astimezone().isoformat(timespec="seconds")]
     issues=[]
 

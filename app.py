@@ -10,6 +10,7 @@ import calibration
 import automatic, plate_editor, mouse_options
 import desktop, performance, history, restore, sqlite3
 import sys
+from version import VERSION
 
 CHECK="--self-check" in sys.argv and __name__=="__main__"
 DEMO="--demo" in sys.argv or CHECK
@@ -30,7 +31,7 @@ if os.name=="nt" and __name__=="__main__" and not CHECK:
 
 
 root=tk.Tk()
-root.title(("DEMO • " if DEMO else "")+"NagaDesk   /   0.26   /   Hardware preview")
+root.title(("DEMO • " if DEMO else "")+f"NagaDesk   /   {VERSION}   /   Hardware preview")
 bg,ink,accent=theme.BG,theme.TEXT,theme.LILAC
 style=theme.setup(root)
 pool=ThreadPoolExecutor(1)
