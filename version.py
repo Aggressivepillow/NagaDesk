@@ -3,4 +3,4 @@
 Change VERSION here only. test_version.py checks that README.txt and
 START-HERE.txt match, and the build scripts pass it to Inno Setup.
 """
-VERSION = "0.26"
+VERSION = "0.27"
