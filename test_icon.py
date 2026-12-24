@@ -23,6 +23,15 @@ class IconTest(unittest.TestCase):
         self.assertIn("SetupIconFile=nagadesk.ico", (HERE / "NagaDesk.iss").read_text(encoding="utf8"))
         self.assertIn("nagadesk.ico", install_local.FILES)
 
+    def test_installer_shortcuts_name_the_icon_file(self):
+        # Start pins showed the old icon when shortcuts relied on the one inside the exe.
+        text = (HERE / "NagaDesk.iss").read_text(encoding="utf8")
+        self.assertIn('Source: "nagadesk.ico"; DestDir: "{app}"', text)
+        shortcuts = [line for line in text.splitlines() if line.startswith('Name: "{userprograms}')]
+        self.assertTrue(shortcuts)
+        for line in shortcuts:
+            self.assertIn(r'IconFilename: "{app}\nagadesk.ico"', line)
+
 
 if __name__ == "__main__":
     unittest.main()
