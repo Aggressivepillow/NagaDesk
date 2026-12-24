@@ -3,7 +3,7 @@ import os,sys,subprocess,shutil,uuid
 from pathlib import Path
 from version import VERSION
 
-FILES="dock_alert.py theme.py apply_profile.py profiles.py simulator.py calibration.py app.py automatic.py desktop.py history.py mouse_options.py performance.py plate_editor.py protocol.py restore.py dialogs.py version.py requirements.txt README.txt LICENSE".split()
+FILES="dock_alert.py theme.py apply_profile.py profiles.py simulator.py calibration.py app.py automatic.py desktop.py history.py mouse_options.py performance.py plate_editor.py protocol.py restore.py dialogs.py version.py requirements.txt README.txt LICENSE nagadesk.ico".split()
 SHORTCUT=r"""
 $ErrorActionPreference = 'Stop'
 $menu = [Environment]::GetFolderPath('Programs')
@@ -11,6 +11,7 @@ $link = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $menu 'N
 $link.TargetPath = $env:NAGADESK_PY
 $link.Arguments = '"' + (Join-Path $env:NAGADESK_APP 'app.py') + '"'
 $link.WorkingDirectory = $env:NAGADESK_APP
+$link.IconLocation = (Join-Path $env:NAGADESK_APP 'nagadesk.ico')
 $link.Save()
 """
 

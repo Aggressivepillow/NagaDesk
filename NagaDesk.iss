@@ -10,6 +10,7 @@ DefaultDirName={localappdata}\Programs\NagaDesk
 PrivilegesRequired=lowest
 OutputDir=installer
 OutputBaseFilename=NagaDesk-Setup-{#AppVer}
+SetupIconFile=nagadesk.ico
 UninstallDisplayIcon={app}\NagaDesk.exe
 Compression=lzma2
 SolidCompression=yes
