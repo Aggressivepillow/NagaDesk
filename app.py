@@ -33,6 +33,7 @@ if os.name=="nt" and __name__=="__main__" and not CHECK:
 
 ui=dialogs.AppState(globals())  # shared state for dialogs.py
 root=tk.Tk()
+if os.name=="nt": root.iconbitmap(default=str(Path(__file__).with_name("nagadesk.ico")))
 root.title(("DEMO • " if DEMO else "")+f"NagaDesk   /   {VERSION}   /   Hardware preview")
 bg,ink,accent=theme.BG,theme.TEXT,theme.LILAC
 style=theme.setup(root)

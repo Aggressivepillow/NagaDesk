@@ -4,7 +4,7 @@ on:
   push:
     tags: ["v*"]
     branches: [main]
-    paths: [".github/workflows/windows.yml", "**.py", "*.cmd", "*.iss", "*requirements.txt", "*requirements.in", "LICENSE"]
+    paths: [".github/workflows/windows.yml", "**.py", "*.ico", "*.cmd", "*.iss", "*requirements.txt", "*requirements.in", "LICENSE"]
 permissions:
   contents: read
 jobs:
@@ -30,7 +30,7 @@ jobs:
           if ($LASTEXITCODE) { throw 'Unit tests failed' }
           python smoke_windows.py
           if ($LASTEXITCODE) { throw 'Window checks failed' }
-          python -m PyInstaller --clean --noconfirm --windowed --onedir --name NagaDesk --hidden-import pystray._win32 --hidden-import hid app.py
+          python -m PyInstaller --clean --noconfirm --windowed --onedir --name NagaDesk --icon nagadesk.ico --add-data "nagadesk.ico;." --hidden-import pystray._win32 --hidden-import hid app.py
           if ($LASTEXITCODE) { throw 'Packaging failed' }
           Copy-Item LICENSE .\dist\NagaDesk\LICENSE.txt
           $check = Start-Process .\dist\NagaDesk\NagaDesk.exe -ArgumentList '--self-check' -Wait -PassThru
