@@ -1,4 +1,4 @@
-NagaDesk 0.28 | Unofficial Windows hardware preview
+NagaDesk 0.29 | Unofficial Windows hardware preview
 Target: one Mouse Dock Pro (1532:00A4) paired to one Naga V2 Pro.
 No Synapse dependency. No cloud account. No pairing or firmware changes.
 Windows interface checked with simulated data. Tested by the author on one
@@ -55,7 +55,7 @@ Focus OK confirms that Space arrived without filling a row. Tap each thumb butto
 The keyboard also counts. Do not type while testing. No assignments change.
 Test buttons still checks the dock. Apply bindings still targets the dock.
 
-GUIDED WHEEL CALIBRATION  /  VERSION 0.28
+GUIDED WHEEL CALIBRATION  /  VERSION 0.29
 This is a read-only measurement tool for Custom wheel settings. It cannot
 write custom tension, steps or curves. Only Synapse changes them during
 this procedure. Use one paired Naga V2 Pro with the Mouse Dock Pro.
@@ -295,7 +295,7 @@ OPTIONAL WINDOWS BUILD
 For a standalone setup program install Python 3.12 x64 and Inno Setup 6
 on a Windows build PC. Run Build-Installer.cmd. It runs Build-Windows.cmd
 first and then compiles NagaDesk.iss. On success the output is
-installer\NagaDesk-Setup-0.28.exe. This per-user installer includes the
+installer\NagaDesk-Setup-0.29.exe. This per-user installer includes the
 Python runtime. Exit NagaDesk before updating. The installer is unsigned.
 
 Build-Windows.cmd uses the Python 3.12 launcher to install build dependencies
